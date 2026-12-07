@@ -1,0 +1,38 @@
+
+{
+  "permissions": {
+    "default": "deny",
+    "allow": [
+      "p:backend/source_manager/**/*.py",
+      "p:tests/**/*.py",
+      "r:config/**/*.{json,yaml,toml}",
+      "r:CLAUDE.md",
+      "r:*.md",
+      "r:data/source_manager.db",
+      "r:media/input/**/*",
+      "w:media/input/**/*",
+      "w:data/source_manager.db"
+    ],
+    "deny": [
+      "bash:rm -rf *",
+      "bash:git push --force",
+      "bash:dd if=",
+      "bash:mkfs",
+      "bash:shred",
+      "p:youtube-dl",
+      "p:instag CLI",
+      "p:unofficial Instagram API"
+    ]
+  },
+  "hooks": {
+    "pre-approval": [
+      {
+        "pattern": "**(delete|rm|shutdown|kill|format|wipe)",
+        "message": "Destructive operation requires explicit user approval"
+      }
+    ]
+  },
+  "env": {
+    "PYTHONUNBUFFERED": "1"
+  }
+}

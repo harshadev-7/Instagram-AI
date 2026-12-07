@@ -1,0 +1,94 @@
+# Media — Large user-provided files excluded from Git
+# BUT preserved locally for Phase 0 operations
+media/input/*
+media/processed/*
+media/published/*
+media/references/*
+media/output/*
+media/tmp/
+!media/input/.gitkeep
+!media/processed/.gitkeep
+!media/published/.gitkeep
+!media/references/.gitkeep
+
+# Logs
+logs/*
+!logs/.gitkeep
+
+# Data — SQLite databases and local encryption keys
+data/.account_key
+data/*.db
+data/**/*.db
+data/**/*.db-*
+data/*.sqlite
+data/**/*.sqlite
+data/*.sqlite-journal
+data/**/*.sqlite-journal
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.Python
+
+# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Environment files
+.env
+.env.local
+.env.*.local
+*.env
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test coverage
+htmlcov/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+.hypothesis/
+.pytest_cache/
+
+# Type checkers
+.mypy_cache/
+.typings/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Local agent settings & temporary test output
+.claude/settings.local.json
+pytest_collect_output.txt

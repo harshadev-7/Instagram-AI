@@ -1,0 +1,3 @@
+[submodule "instagram-agent-skill"]
+	path = instagram-agent-skill
+	url = https://github.com/Jakeschincariol/instagram-agent-skill.git
