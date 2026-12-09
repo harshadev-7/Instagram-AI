@@ -267,6 +267,10 @@ class OutputValidation(BaseModel):
     has_audio: bool = False
 
     # Quality metrics
+    width: int = 0
+    height: int = 0
+    fps: float = 0.0
+    duration: float = 0.0
     file_size_bytes: int = 0
     expected_duration: float = 0.0
     actual_duration: float = 0.0

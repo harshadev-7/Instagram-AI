@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional, Dict, Any, List
 import os
+from backend.common import get_paths
 
 
 @dataclass
@@ -94,10 +95,11 @@ class ColorGradingConfig:
     """Configuration for color grading."""
     # Default style presets
     presets: Dict[str, Dict[str, float]] = field(default_factory=lambda: {
-        "cinematic": {"brightness": -0.2, "contrast": 0.3, "saturation": -0.2},
-        "vibrant": {"saturation": 0.4, "contrast": 0.2, "brightness": 0.1},
-        "minimal": {"saturation": -0.3, "contrast": -0.2},
-        "high_energy": {"brightness": 0.3, "saturation": 0.3, "contrast": 0.4},
+        "cinematic": {"brightness": -0.03, "contrast": 0.16, "saturation": 0.12},
+        "vibrant": {"saturation": 0.25, "contrast": 0.15, "brightness": 0.04},
+        "minimal": {"saturation": -0.2, "contrast": -0.1},
+        "high_energy": {"brightness": 0.05, "saturation": 0.22, "contrast": 0.25},
+        "clean": {"brightness": 0.02, "contrast": 0.08, "saturation": 0.05},
     })
 
     # Auto-grading options
@@ -144,10 +146,10 @@ class SubtitleConfig:
 class RenderConfig:
     """Configuration for video rendering."""
     # Output directory
-    output_dir: str = "media/processed"
+    output_dir: str = field(default_factory=lambda: str(get_paths().output_dir))
 
     # Temp directory
-    temp_dir: str = "media/tmp"
+    temp_dir: str = field(default_factory=lambda: str(get_paths().temp_dir))
 
     # Quality settings
     crf: int = 23

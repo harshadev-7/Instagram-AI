@@ -35,6 +35,7 @@ from .color_grader import ColorGrader
 from .subtitles import SubtitleGenerator
 from .audio_processor import AudioProcessor
 from .renderer import VideoRenderer, RenderPreset
+from backend.common import get_paths
 
 
 class PipelineStage(str, Enum):
@@ -308,7 +309,7 @@ class EditingPipeline:
 
         context.clips = self.clip_selector.select_clips(
             context.scenes,
-            target_style=EditStyle.HIGH_ENERGY if self.config.prefer_high_energy else EditStyle.DEFAULT,
+            target_style=self.config.color_style or (EditStyle.HIGH_ENERGY if self.config.prefer_high_energy else EditStyle.DEFAULT),
             preferred_duration=self.config.target_duration
         )
 
@@ -348,8 +349,9 @@ class EditingPipeline:
             return clips[0].source_path
 
         # Create concat file
-        temp_dir = Path("media/tmp/pipeline")
-        temp_dir.mkdir(parents=True, exist_ok=True)
+        paths = get_paths()
+        paths.ensure_directories()
+        temp_dir = paths.pipeline_temp
         concat_file = temp_dir / f"concat_{int(time.time() * 1000)}.txt"
 
         with open(concat_file, 'w') as f:
@@ -357,6 +359,7 @@ class EditingPipeline:
                 f.write(f"file '{clip.source_path}'\n")
 
         output_path = temp_dir / f"concat_{int(time.time() * 1000)}.mp4"
+        temp_dir.mkdir(parents=True, exist_ok=True)
 
         cmd = [
             self.ffmpeg_path, "-y",
@@ -375,8 +378,9 @@ class EditingPipeline:
 
     def _trim_clip(self, video_path: str, clip: Clip, context: PipelineContext) -> str:
         """Trim video to clip boundaries."""
-        temp_dir = Path("media/tmp/pipeline")
-        temp_dir.mkdir(parents=True, exist_ok=True)
+        paths = get_paths()
+        paths.ensure_directories()
+        temp_dir = paths.pipeline_temp
         output_path = temp_dir / f"trim_{int(time.time() * 1000)}.mp4"
 
         cmd = [
@@ -396,18 +400,28 @@ class EditingPipeline:
         return str(output_path)
 
     def _stage_apply_effects(self, context: PipelineContext):
-        """Apply visual effects and transitions."""
-        if not context.current_video or len(context.clips) <= 1:
+        """Apply visual effects, style motion, framing, and transitions."""
+        if not context.current_video:
             return
 
-        # Apply transitions between clips
-        if self.config.transition_type and len(context.clips) > 1:
-            # This would require re-processing with transitions
-            # For now, we apply a simple crossfade effect to the whole video
+        if len(context.clips) > 1 and self.config.transition_type:
             context.current_video = self.effects.apply_effect(
                 context.current_video,
                 EffectType.VIGNETTE,
                 intensity=self.config.effect_intensity * 0.3
+            )
+            context.intermediate_files.append(context.current_video)
+
+        if self.config.color_style and self.config.color_style != EditStyle.DEFAULT:
+            plan_title = None
+            if context.editing_plan and context.editing_plan.plan_metadata:
+                plan_title = context.editing_plan.plan_metadata.get("title")
+            dur = context.analysis.duration_seconds if context.analysis else None
+            context.current_video = self.effects.apply_style_finish(
+                context.current_video,
+                style=self.config.color_style.value,
+                duration=dur,
+                title=plan_title,
             )
             context.intermediate_files.append(context.current_video)
 
@@ -440,7 +454,7 @@ class EditingPipeline:
                 language=self.config.caption_language
             )
 
-            if subtitle_path:
+            if subtitle_path and Path(subtitle_path).exists() and Path(subtitle_path).read_text(encoding='utf-8').strip():
                 context.current_video = self.subtitles.burn_subtitles(
                     context.current_video,
                     subtitle_path,
@@ -481,8 +495,9 @@ class EditingPipeline:
         # Determine output path
         output_path = context.output_path
         if output_path is None:
-            temp_dir = Path("media/tmp/renders")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.renders_temp
             import time
             output_path = str(temp_dir / f"final_{int(time.time() * 1000)}.mp4")
 
@@ -538,7 +553,8 @@ class EditingPipeline:
                 pass
 
         # Clean up temp directories
-        for temp_dir in ["media/tmp/pipeline", "media/tmp/transforms", "media/tmp/effects"]:
+        paths = get_paths()
+        for temp_dir in [paths.pipeline_temp, paths.transforms_temp, paths.effects_temp]:
             try:
                 Path(temp_dir).rmdir()
             except OSError:
@@ -571,6 +587,9 @@ class EditingPipeline:
             self.config.target_duration = plan.target_duration
         if plan.style:
             self.config.color_style = plan.style
+        if plan.background_music and Path(plan.background_music.path).exists():
+            self.config.background_music = plan.background_music.path
+            self.config.music_volume = plan.background_music.volume
 
         return self.run(plan.source_video, plan, output_path)
 

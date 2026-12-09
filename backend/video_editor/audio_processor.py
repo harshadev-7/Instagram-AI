@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 from .models import AudioTrack
 from .config import AudioConfig
+from backend.common import get_paths
 
 
 class AudioProcessor:
@@ -67,8 +68,9 @@ class AudioProcessor:
                 raise FileNotFoundError(f"Audio track not found: {track.path}")
 
         if output_path is None:
-            temp_dir = Path("media/tmp/audio")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.audio_temp
             import time
             output_path = str(temp_dir / f"mixed_{int(time.time() * 1000)}.mp4")
 
@@ -172,8 +174,9 @@ class AudioProcessor:
             raise FileNotFoundError("Video or music file not found")
 
         if output_path is None:
-            temp_dir = Path("media/tmp/audio")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.audio_temp
             import time
             output_path = str(temp_dir / f"bgmusic_{int(time.time() * 1000)}.mp4")
 
@@ -227,8 +230,9 @@ class AudioProcessor:
             raise FileNotFoundError(f"Video file not found: {video_path}")
 
         if output_path is None:
-            temp_dir = Path("media/tmp/audio")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.audio_temp
             import time
             output_path = str(temp_dir / f"normalized_{int(time.time() * 1000)}.mp4")
 
@@ -363,8 +367,9 @@ class AudioProcessor:
             raise FileNotFoundError(f"Video file not found: {video_path}")
 
         if output_path is None:
-            temp_dir = Path("media/tmp/audio")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.audio_temp
             import time
             output_path = str(temp_dir / f"crossfade_{int(time.time() * 1000)}.mp4")
 
@@ -436,8 +441,9 @@ class AudioProcessor:
             raise FileNotFoundError(f"Video file not found: {video_path}")
 
         if output_path is None:
-            temp_dir = Path("media/tmp/audio")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.audio_temp
             import time
             output_path = str(temp_dir / f"volume_{int(time.time() * 1000)}.mp4")
 
@@ -477,8 +483,9 @@ class AudioProcessor:
             raise FileNotFoundError(f"Video file not found: {video_path}")
 
         if output_path is None:
-            temp_dir = Path("media/tmp/audio")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.audio_temp
             import time
             output_path = str(temp_dir / f"audio_{int(time.time() * 1000)}.{format}")
 
@@ -506,8 +513,9 @@ class AudioProcessor:
             Path to silence audio file.
         """
         if output_path is None:
-            temp_dir = Path("media/tmp/audio")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.audio_temp
             import time
             output_path = str(temp_dir / f"silence_{int(time.time() * 1000)}.wav")
 

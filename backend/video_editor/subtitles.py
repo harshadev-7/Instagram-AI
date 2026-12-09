@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 from .models import Subtitle
 from .config import SubtitleConfig
+from backend.common import get_paths
 
 
 class SubtitleGenerator:
@@ -65,8 +66,9 @@ class SubtitleGenerator:
             raise FileNotFoundError(f"Subtitle file not found: {subtitle_path}")
 
         if output_path is None:
-            temp_dir = Path("media/tmp/subtitles")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.subtitles_temp
             import time
             output_path = str(temp_dir / f"subtitled_{int(time.time() * 1000)}.mp4")
 
@@ -155,8 +157,9 @@ class SubtitleGenerator:
             Path to generated SRT file.
         """
         if output_path is None:
-            temp_dir = Path("media/tmp/subtitles")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.subtitles_temp
             import time
             output_path = str(temp_dir / f"generated_{int(time.time() * 1000)}.srt")
 
@@ -183,8 +186,9 @@ class SubtitleGenerator:
             Path to generated SRT file.
         """
         if output_path is None:
-            temp_dir = Path("media/tmp/subtitles")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.subtitles_temp
             import time
             output_path = str(temp_dir / f"generated_{int(time.time() * 1000)}.srt")
 
@@ -223,8 +227,9 @@ class SubtitleGenerator:
             Path to generated ASS file.
         """
         if output_path is None:
-            temp_dir = Path("media/tmp/subtitles")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.subtitles_temp
             import time
             output_path = str(temp_dir / f"styled_{int(time.time() * 1000)}.ass")
 
@@ -268,73 +273,129 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
     def auto_caption(self, video_path: str,
                      language: str = "en",
-                     output_path: Optional[str] = None) -> Optional[str]:
-        """Generate captions using automatic speech recognition.
+                     model_size: str = "base",
+                     output_path: Optional[str] = None,
+                     word_level_timestamps: bool = True) -> Optional[str]:
+        """Generate captions using automatic speech recognition (Whisper).
 
-        Note: This is a placeholder. Requires external ASR integration
-        (Whisper, Google Speech-to-Text, etc.)
+        This method uses OpenAI Whisper for speech-to-text transcription.
+        Requires whisper to be installed: pip install openai-whisper
 
         Args:
             video_path: Input video path.
-            language: Language code.
-            output_path: Output subtitle file path.
+            language: Language code (e.g., 'en', 'es', 'fr', 'auto' for auto-detect).
+            model_size: Whisper model size ('tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3').
+                       Larger models are more accurate but slower.
+            output_path: Output subtitle file path (SRT format).
+            word_level_timestamps: Whether to include word-level timestamps (Whisper default).
 
         Returns:
             Path to generated subtitle file, or None if ASR not available.
-        """
-        # Check if whisper is available
-        try:
-            import whisper
-        except ImportError:
-            # Try command line whisper
-            result = subprocess.run(["whisper", "--help"], capture_output=True)
-            if result.returncode != 0:
-                return None  # ASR not available
 
+        Raises:
+            RuntimeError: If Whisper transcription fails.
+            FileNotFoundError: If video file not found.
+        """
         video_path = str(Path(video_path).resolve())
 
         if not os.path.exists(video_path):
             raise FileNotFoundError(f"Video file not found: {video_path}")
 
         if output_path is None:
-            temp_dir = Path("media/tmp/subtitles")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.subtitles_temp
             import time
             output_path = str(temp_dir / f"auto_caption_{int(time.time() * 1000)}.srt")
 
-        # Use whisper if available
+        # Extract audio for better transcription quality
+        audio_path = self.extract_audio_for_asr(video_path)
+
         try:
-            import whisper
-            model = whisper.load_model("base")
-            result = model.transcribe(video_path, language=language)
+            # 1) Try OpenAI whisper Python module if installed
+            try:
+                import whisper
 
-            # Convert to SRT
-            segments = []
-            for seg in result.get('segments', []):
-                segments.append({
-                    'start': seg['start'],
-                    'end': seg['end'],
-                    'text': seg['text'].strip()
-                })
+                model = whisper.load_model(model_size)
+                result = model.transcribe(
+                    audio_path,
+                    language=language if language != "auto" else None,
+                    word_timestamps=word_level_timestamps,
+                    verbose=False
+                )
+                segments = [
+                    {
+                        'start': seg['start'],
+                        'end': seg['end'],
+                        'text': seg['text'].strip()
+                    }
+                    for seg in result.get('segments', [])
+                ]
+                return self.generate_subtitles_from_segments(segments, output_path)
+            except ImportError:
+                pass
 
-            return self.generate_subtitles_from_segments(segments, output_path)
+            # 2) Use faster-whisper (CTranslate2) when installed
+            try:
+                from faster_whisper import WhisperModel
 
-        except ImportError:
-            # Try command line whisper
-            cmd = [
-                "whisper", video_path,
-                "--model", "base",
-                "--language", language,
-                "--output_format", "srt",
-                "--output_dir", str(Path(output_path).parent)
-            ]
+                model = WhisperModel(model_size, device="cpu", compute_type="int8")
+                segs_iter, _ = model.transcribe(
+                    audio_path,
+                    language=None if language == "auto" else language,
+                    word_timestamps=word_level_timestamps,
+                )
+                segments = [
+                    {
+                        'start': float(seg.start),
+                        'end': float(seg.end),
+                        'text': seg.text.strip(),
+                    }
+                    for seg in segs_iter
+                    if seg.text and seg.text.strip()
+                ]
+                return self.generate_subtitles_from_segments(segments, output_path)
+            except ImportError:
+                pass
 
-            result = subprocess.run(cmd, capture_output=True, text=True)
-            if result.returncode == 0:
-                # Find generated SRT
-                srt_files = list(Path(output_path).parent.glob("*.srt"))
-                if srt_files:
-                    return str(srt_files[0])
+            # 3) Fallback to command-line whisper if installed globally
+            return self._auto_caption_cli(video_path, language, model_size, output_path)
+
+        except Exception as e:
+            raise RuntimeError(f"Whisper transcription failed: {e}")
+        finally:
+            # Clean up temporary audio file
+            try:
+                os.remove(audio_path)
+            except OSError:
+                pass
+
+    def _auto_caption_cli(self, video_path: str,
+                          language: str = "en",
+                          model_size: str = "base",
+                          output_path: Optional[str] = None) -> Optional[str]:
+        """Fallback to command-line whisper if Python API not available."""
+        if output_path is None:
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.subtitles_temp
+            import time
+            output_path = str(temp_dir / f"auto_caption_{int(time.time() * 1000)}.srt")
+
+        cmd = [
+            "whisper", video_path,
+            "--model", model_size,
+            "--language", language if language != "auto" else "en",
+            "--output_format", "srt",
+            "--output_dir", str(Path(output_path).parent)
+        ]
+
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        if result.returncode == 0:
+            # Find generated SRT
+            srt_files = list(Path(output_path).parent.glob("*.srt"))
+            if srt_files:
+                return str(srt_files[0])
 
         return None
 
@@ -355,8 +416,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             raise FileNotFoundError(f"Video file not found: {video_path}")
 
         if output_path is None:
-            temp_dir = Path("media/tmp/audio")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.audio_temp
             import time
             output_path = str(temp_dir / f"audio_{int(time.time() * 1000)}.wav")
 

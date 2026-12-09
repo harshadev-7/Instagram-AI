@@ -170,6 +170,7 @@ class VideoEditor:
         color_grade: Optional[ColorGrade] = None,
         output_path: Optional[str] = None,
         preset: Optional[RenderPreset] = None,
+        title_text: Optional[str] = None,
     ) -> EditResult:
         """Create an Instagram Reel from a source video.
 
@@ -228,6 +229,7 @@ class VideoEditor:
             outro_path=outro_path,
             watermark_path=watermark_path,
             color_grade=color_grade,
+            title_text=title_text,
         )
 
         # Execute editing pipeline
@@ -279,6 +281,7 @@ class VideoEditor:
         outro_path: Optional[str],
         watermark_path: Optional[str],
         color_grade: Optional[ColorGrade],
+        title_text: Optional[str] = None,
     ) -> EditingPlan:
         """Build an editing plan from parameters."""
         # Analyze video
@@ -401,6 +404,7 @@ class VideoEditor:
             intro=intro_path,
             outro=outro_path,
             watermark=watermark_path,
+            plan_metadata={"title": title_text} if title_text else {},
         )
 
     def quick_edit(
@@ -840,7 +844,7 @@ class VideoEditor:
         """
         render_preset = preset or self.config.default_preset
         return self.renderer.render_with_preset(
-            video_path, output_path, render_preset, **kwargs
+            video_path, render_preset, output_path, **kwargs
         )
 
     def validate_output(
@@ -859,9 +863,13 @@ class VideoEditor:
         Returns:
             OutputValidation with validation results.
         """
-        return self.renderer.validate_output(
-            output_path, target_resolution, target_duration
+        render_config = PydanticRenderConfig(
+            output_path=output_path,
+            width=target_resolution[0],
+            height=target_resolution[1],
+            max_duration=target_duration,
         )
+        return self.renderer.validate_output(output_path, render_config)
 
     def generate_thumbnail(
         self,
@@ -880,7 +888,7 @@ class VideoEditor:
             Path to thumbnail image.
         """
         return self.renderer.generate_thumbnail(
-            video_path, timestamp, output_path
+            video_path, output_path, timestamp
         )
 
     def generate_thumbnail_sequence(

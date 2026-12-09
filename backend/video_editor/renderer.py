@@ -19,6 +19,7 @@ from enum import Enum
 from .models import OutputValidation, EditResult, VideoAnalysis, RenderConfig as PydanticRenderConfig
 from .config import FFmpegConfig, ColorGradingConfig, AudioConfig, SubtitleConfig
 from .analyzer import VideoAnalyzer
+from backend.common import get_paths
 
 
 class OutputFormat(str, Enum):
@@ -51,6 +52,7 @@ RENDER_PRESETS: Dict[RenderPreset, Dict[str, Any]] = {
         "pix_fmt": "yuv420p",
         "audio_codec": "aac",
         "audio_bitrate": "128k",
+        "format": "mp4",
         "max_duration": 90,
     },
     RenderPreset.INSTAGRAM_STORY: {
@@ -62,6 +64,7 @@ RENDER_PRESETS: Dict[RenderPreset, Dict[str, Any]] = {
         "pix_fmt": "yuv420p",
         "audio_codec": "aac",
         "audio_bitrate": "128k",
+        "format": "mp4",
         "max_duration": 60,
     },
     RenderPreset.INSTAGRAM_FEED: {
@@ -73,6 +76,7 @@ RENDER_PRESETS: Dict[RenderPreset, Dict[str, Any]] = {
         "pix_fmt": "yuv420p",
         "audio_codec": "aac",
         "audio_bitrate": "128k",
+        "format": "mp4",
         "max_duration": 60,
     },
     RenderPreset.YOUTUBE_SHORTS: {
@@ -84,6 +88,7 @@ RENDER_PRESETS: Dict[RenderPreset, Dict[str, Any]] = {
         "pix_fmt": "yuv420p",
         "audio_codec": "aac",
         "audio_bitrate": "128k",
+        "format": "mp4",
         "max_duration": 60,
     },
     RenderPreset.TIKTOK: {
@@ -95,6 +100,7 @@ RENDER_PRESETS: Dict[RenderPreset, Dict[str, Any]] = {
         "pix_fmt": "yuv420p",
         "audio_codec": "aac",
         "audio_bitrate": "128k",
+        "format": "mp4",
         "max_duration": 180,
     },
     RenderPreset.GENERIC_HD: {
@@ -106,6 +112,7 @@ RENDER_PRESETS: Dict[RenderPreset, Dict[str, Any]] = {
         "pix_fmt": "yuv420p",
         "audio_codec": "aac",
         "audio_bitrate": "192k",
+        "format": "mp4",
         "max_duration": None,
     },
     RenderPreset.GENERIC_4K: {
@@ -117,6 +124,7 @@ RENDER_PRESETS: Dict[RenderPreset, Dict[str, Any]] = {
         "pix_fmt": "yuv420p",
         "audio_codec": "aac",
         "audio_bitrate": "256k",
+        "format": "mp4",
         "max_duration": None,
     },
 }
@@ -171,8 +179,9 @@ class VideoRenderer:
 
         # Generate output path if not provided
         if output_path is None:
-            temp_dir = Path("media/tmp/renders")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.renders_temp
             import time
             ext = render_config.format or "mp4"
             output_path = str(temp_dir / f"render_{int(time.time() * 1000)}.{ext}")
@@ -353,6 +362,10 @@ class VideoRenderer:
                 errors=["Output file does not exist"],
                 warnings=[],
                 issues=["Output file does not exist"],
+                width=0,
+                height=0,
+                fps=0.0,
+                duration=0.0,
                 actual_duration=0.0,
             )
 
@@ -395,6 +408,10 @@ class VideoRenderer:
             output_path=video_path,
             is_playable=is_playable,
             has_audio=analysis.has_audio,
+            width=analysis.width,
+            height=analysis.height,
+            fps=analysis.fps,
+            duration=analysis.duration_seconds,
             file_size_bytes=file_size,
             expected_duration=render_config.max_duration or 0,
             actual_duration=analysis.duration_seconds,
@@ -431,8 +448,9 @@ class VideoRenderer:
             raise FileNotFoundError(f"Video file not found: {video_path}")
 
         if output_path is None:
-            temp_dir = Path("media/tmp/thumbnails")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.thumbnails_temp
             import time
             output_path = str(temp_dir / f"thumb_{int(time.time() * 1000)}.jpg")
 
@@ -538,8 +556,9 @@ class VideoRenderer:
             raise FileNotFoundError(f"Video file not found: {video_path}")
 
         if output_path is None:
-            temp_dir = Path("media/tmp/gifs")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.gifs_temp
             import time
             output_path = str(temp_dir / f"gif_{int(time.time() * 1000)}.gif")
 
@@ -661,8 +680,9 @@ class VideoRenderer:
             raise FileNotFoundError(f"Video file not found: {video_path}")
 
         if output_path is None:
-            temp_dir = Path("media/tmp/renders")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.renders_temp
             import time
             output_path = str(temp_dir / f"meta_{int(time.time() * 1000)}.mp4")
 

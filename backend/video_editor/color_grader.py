@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 from .models import ColorGrade, EditStyle
 from .config import FFmpegConfig, ColorGradingConfig
+from backend.common import get_paths
 
 
 class ColorGrader:
@@ -59,8 +60,9 @@ class ColorGrader:
             raise FileNotFoundError(f"Video file not found: {video_path}")
 
         if output_path is None:
-            temp_dir = Path("media/tmp/grading")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.grading_temp
             import time
             output_path = str(temp_dir / f"graded_{int(time.time() * 1000)}.mp4")
 
@@ -203,8 +205,9 @@ class ColorGrader:
             raise FileNotFoundError(f"LUT file not found: {lut_path}")
 
         if output_path is None:
-            temp_dir = Path("media/tmp/grading")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.grading_temp
             import time
             output_path = str(temp_dir / f"lut_{int(time.time() * 1000)}.mp4")
 
@@ -250,8 +253,9 @@ class ColorGrader:
             raise FileNotFoundError(f"Video file not found: {video_path}")
 
         if output_path is None:
-            temp_dir = Path("media/tmp/grading")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.grading_temp
             import time
             output_path = str(temp_dir / f"autobalance_{int(time.time() * 1000)}.mp4")
 
@@ -295,8 +299,9 @@ class ColorGrader:
             raise FileNotFoundError("Video or reference file not found")
 
         if output_path is None:
-            temp_dir = Path("media/tmp/grading")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.grading_temp
             import time
             output_path = str(temp_dir / f"colormatch_{int(time.time() * 1000)}.mp4")
 
@@ -358,8 +363,9 @@ class ColorGrader:
             raise FileNotFoundError(f"Video file not found: {video_path}")
 
         if output_path is None:
-            temp_dir = Path("media/tmp/grading")
-            temp_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            temp_dir = paths.grading_temp
             import time
             output_path = str(temp_dir / f"skintone_{int(time.time() * 1000)}.mp4")
 
