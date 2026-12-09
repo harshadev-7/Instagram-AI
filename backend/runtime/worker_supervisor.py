@@ -382,7 +382,7 @@ class WorkerSupervisor:
             True if worker was found and paused.
         """
         registration = self._workers.get(worker_id)
-        if registration and registration.status == WorkerStatus.RUNNING:
+        if registration and registration.status in (WorkerStatus.STARTING, WorkerStatus.RUNNING):
             registration.status = WorkerStatus.STOPPING
             return True
         return False

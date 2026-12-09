@@ -4,17 +4,19 @@ This module provides configuration classes for end-to-end pipeline
 coordination, including FFmpeg paths, database paths, and timeouts.
 """
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional, Dict, Any
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from backend.common import get_paths
 
 
 @dataclass
 class FFmpegPaths:
     """Paths to FFmpeg executables."""
-    ffmpeg: str = field(default_factory=lambda: str(Path("D:/Tools/FFmpeg/bin/ffmpeg.exe")))
-    ffprobe: str = field(default_factory=lambda: str(Path("D:/Tools/FFmpeg/bin/ffprobe.exe")))
+    ffmpeg: str = field(default_factory=lambda: str(Path(os.environ.get("FFMPEG_PATH", "ffmpeg"))))
+    ffprobe: str = field(default_factory=lambda: str(Path(os.environ.get("FFPROBE_PATH", "ffprobe"))))
 
     def __post_init__(self):
         """Verify FFmpeg executables exist if configured."""
@@ -104,10 +106,10 @@ class IntegrationConfig(BaseModel):
     enable_human_approval: bool = True
     enable_post_processing: bool = True
 
-    # Output paths
-    media_dir: str = "media"
-    temp_dir: str = "media/tmp"
-    output_dir: str = "media/output"
+    # Output paths - use centralized paths with deferred initialization
+    media_dir: str = field(default_factory=lambda: str(get_paths().media_dir))
+    temp_dir: str = field(default_factory=lambda: str(get_paths().temp_dir))
+    output_dir: str = field(default_factory=lambda: str(get_paths().output_dir))
 
     # Render settings
     default_render_preset: str = "instagram_reel"
@@ -170,8 +172,7 @@ class IntegrationConfig(BaseModel):
         for db_path in self.database_paths.to_dict().values():
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
 
-    class Config:
-        arbitrary_types_allowed = True
+    model_config = ConfigDict(arbitrary_types_allowed=True)
 
 
 # Global config instance

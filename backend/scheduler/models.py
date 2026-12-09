@@ -9,7 +9,7 @@ This module defines data models for:
 
 from enum import Enum
 from datetime import datetime, timedelta, timezone
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from typing import Optional, Dict, Any, List
 import uuid
 import zoneinfo
@@ -348,7 +348,7 @@ class SchedulerJobConfig(BaseModel):
         """
         if v.tzinfo is None:
             # Naive datetime - compare with naive UTC now
-            if v < datetime.utcnow():
+            if v < datetime.now(timezone.utc).replace(tzinfo=None):
                 raise ValueError("scheduled_time must be in the future")
         else:
             # Timezone-aware datetime - convert to UTC for comparison
@@ -464,8 +464,8 @@ class SchedulerStats(BaseModel):
     cancelled_count: int
     by_account: Dict[str, int]
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "total_jobs": 100,
                 "scheduled_count": 20,
@@ -474,6 +474,7 @@ class SchedulerStats(BaseModel):
                 "completed_count": 65,
                 "failed_count": 5,
                 "cancelled_count": 2,
-                "by_account": {"account1": 30, "account2": 25}
+                "by_account": {"account1": 30, "account2": 25},
             }
         }
+    )

@@ -3,7 +3,7 @@
 from datetime import datetime
 from enum import Enum
 from typing import Optional, Dict, List, Any
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from zoneinfo import ZoneInfo
 
 
@@ -72,8 +72,7 @@ class Notification(BaseModel):
     quiet_hours_end: Optional[str] = None    # HH:MM format
     deduplicated: bool = False
 
-    class Config:
-        use_enum_values = True
+    model_config = ConfigDict(use_enum_values=True)
 
 
 class NotificationBatch(BaseModel):

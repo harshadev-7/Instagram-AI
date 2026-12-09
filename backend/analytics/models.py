@@ -3,7 +3,7 @@
 from datetime import datetime
 from enum import Enum
 from typing import Optional, Dict, List, Any
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from zoneinfo import ZoneInfo
 
 
@@ -143,8 +143,7 @@ class ContentTypeMetric(BaseModel):
             self.engagement_rate = (self.engagement / self.impressions) * 100
         return self
 
-    class Config:
-        use_enum_values = True
+    model_config = ConfigDict(use_enum_values=True)
 
 
 class TimeSeriesData(BaseModel):

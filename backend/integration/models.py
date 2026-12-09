@@ -8,7 +8,7 @@ from enum import Enum
 from datetime import datetime
 from typing import Optional, Dict, Any, List, Callable
 from pathlib import Path
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 import uuid
 
 
@@ -146,8 +146,7 @@ class ApprovalGate(BaseModel):
     # Track decision history for duplicate/conflict detection
     decision_history: List[Dict[str, Any]] = Field(default_factory=list)
 
-    class Config:
-        arbitrary_types_allowed = True
+    model_config = ConfigDict(arbitrary_types_allowed=True)
 
     def is_expired(self) -> bool:
         """Check if the approval gate has expired."""

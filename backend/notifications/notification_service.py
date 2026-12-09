@@ -25,6 +25,7 @@ from .models import (
     ApprovalCenterNotification,
 )
 from .config import NotificationConfig
+from .notification_storage import NotificationStorage
 
 
 logger = logging.getLogger(__name__)
@@ -56,10 +57,12 @@ class NotificationService:
         self._storage = NotificationStorage(db_path) if db_path else None
 
     @classmethod
-    def get_instance(cls) -> 'NotificationService':
+    def get_instance(cls, config: Optional[NotificationConfig] = None) -> 'NotificationService':
         """Get singleton instance of notification service."""
         if cls._instance is None:
-            cls._instance = cls()
+            cls._instance = cls(config=config)
+        elif config is not None:
+            cls._instance.config = config
         return cls._instance
 
     def _is_in_quiet_hours(self, notification: Notification) -> bool:
@@ -222,7 +225,9 @@ class NotificationService:
             priority=priority.value
         )
 
-        # Store notification in memory
+        # Store notification in memory and mark as sent
+        notification.status = NotificationStatus.SENT
+        notification.delivered_at = datetime.now(ZoneInfo("UTC"))
         self._notification_store.append(notification)
         self._deliveries[notification.notification_id] = NotificationStatus.SENT
         self._delivery_attempts[notification.notification_id] = 0

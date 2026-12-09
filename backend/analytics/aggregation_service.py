@@ -55,9 +55,13 @@ class AggregationWindow:
     @classmethod
     def last_n_months(cls, months: int, timezone: str = "UTC") -> "AggregationWindow":
         """Create a window for the last N months."""
-        from dateutil.relativedelta import relativedelta
+        import calendar
         now = datetime.now(tz=ZoneInfo(timezone))
-        start = now - relativedelta(months=months)
+        total_months = now.year * 12 + (now.month - 1) - months
+        year, month_zero = divmod(total_months, 12)
+        month = month_zero + 1
+        day = min(now.day, calendar.monthrange(year, month)[1])
+        start = now.replace(year=year, month=month, day=day)
         return cls(start=start, end=now, timezone=timezone)
 
 

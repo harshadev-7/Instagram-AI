@@ -141,10 +141,13 @@ class TestTaskQueue:
 
         # Check schema version
         conn = sqlite3.connect(temp_db)
-        cursor = conn.cursor()
-        cursor.execute("SELECT MAX(version) FROM schema_migrations")
-        version = cursor.fetchone()[0]
-        assert version == 4  # Latest schema version (includes updated_at handling)
+        try:
+            cursor = conn.cursor()
+            cursor.execute("SELECT MAX(version) FROM schema_migrations")
+            version = cursor.fetchone()[0]
+            assert version == 4  # Latest schema version (includes updated_at handling)
+        finally:
+            conn.close()
 
     def test_add_task(self, temp_db):
         """Test adding a task to the queue."""

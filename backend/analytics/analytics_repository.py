@@ -142,21 +142,18 @@ class AnalyticsRepository:
             )
             table_exists = cursor.fetchone() is not None
 
-            # If table doesn't exist, create it and apply all migrations
+            # If table doesn't exist, initialize V1 then apply any pending migrations
             if not table_exists:
                 conn.executescript(self.SCHEMA_VERSIONS[MigrationVersion.V1_INITIAL])
                 self._record_migration(conn, MigrationVersion.V1_INITIAL)
                 conn.commit()
-            else:
-                # Check current migration version and apply pending migrations
-                current_version = self._get_migration_version(conn)
 
-                for version in [MigrationVersion.V1_INITIAL, MigrationVersion.V2_INDEXES, MigrationVersion.V3_JOBS]:
-                    if not self._is_migrated(conn, version):
-                        self._logger.info(f"Applying migration {version.value}")
-                        conn.executescript(self.SCHEMA_VERSIONS[version])
-                        self._record_migration(conn, version)
-                        conn.commit()
+            for version in [MigrationVersion.V1_INITIAL, MigrationVersion.V2_INDEXES, MigrationVersion.V3_JOBS]:
+                if not self._is_migrated(conn, version):
+                    self._logger.info(f"Applying migration {version.value}")
+                    conn.executescript(self.SCHEMA_VERSIONS[version])
+                    self._record_migration(conn, version)
+                    conn.commit()
         finally:
             conn.close()
 

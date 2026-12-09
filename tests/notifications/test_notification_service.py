@@ -429,8 +429,9 @@ class TestRetryMechanism:
 
     def test_retry_max_attempts(self):
         """Test that retry respects max attempts."""
+        from backend.notifications.config import RetryPolicy
         config = NotificationConfig(
-            retry_policy=MagicMock(max_attempts=2)
+            retry_policy=RetryPolicy(max_attempts=2)
         )
 
         service = NotificationService.get_instance(config=config)

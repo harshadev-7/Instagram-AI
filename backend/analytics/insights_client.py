@@ -58,8 +58,11 @@ class InsightsClient:
 
     def _filter_sensitive_params(self, params: Dict[str, Any]) -> Dict[str, Any]:
         """Filter out sensitive parameters from logging."""
-        sensitive = {"access_token", "refresh_token", "secret", "key", "credential"}
-        return {k: "***REDACTED***" if k in sensitive else v for k, v in params.items()}
+        sensitive = {"access_token", "refresh_token", "client_secret", "password", "secret", "key", "credential"}
+        return {
+            k: "***REDACTED***" if (k.lower() in sensitive or any(s in k.lower() for s in ("token", "secret", "password"))) else v
+            for k, v in params.items()
+        }
 
     def get_account_metrics(
         self,

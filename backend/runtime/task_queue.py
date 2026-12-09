@@ -117,7 +117,7 @@ class Task:
             task_type=data["task_type"],
             payload=data.get("payload", {}),
             priority=TaskPriority(int(data["priority"])) if "priority" in data else TaskPriority.NORMAL,
-            status=TaskStatus(data["status"].upper()) if "status" in data else TaskStatus.PENDING,
+            status=TaskStatus(str(data["status"]).lower()) if "status" in data else TaskStatus.PENDING,
             created_at=parse_datetime(data.get("created_at")) or datetime.now(),
             started_at=parse_datetime(data.get("started_at")),
             completed_at=parse_datetime(data.get("completed_at")),
@@ -348,7 +348,7 @@ class TaskQueue:
                     result = ?, locked_by = ?, locked_at = ?, updated_at = ?
                 WHERE task_id = ?
             """, (
-                task.task_type, payload_json, task.priority.value, task.status.name,
+                task.task_type, payload_json, task.priority.value, task.status.value,
                 task.created_at.isoformat(),
                 task.started_at.isoformat() if task.started_at else None,
                 task.completed_at.isoformat() if task.completed_at else None,
@@ -369,7 +369,7 @@ class TaskQueue:
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 task.task_id, task.task_type, payload_json, task.priority.value,
-                task.status.name, task.created_at.isoformat(),
+                task.status.value, task.created_at.isoformat(),
                 task.started_at.isoformat() if task.started_at else None,
                 task.completed_at.isoformat() if task.completed_at else None,
                 task.attempts, task.max_attempts, task.retry_delay_seconds,
@@ -413,7 +413,7 @@ class TaskQueue:
             task_type=data["task_type"],
             payload=payload,
             priority=TaskPriority(int(data["priority"])),
-            status=TaskStatus(data["status"].upper()),
+            status=TaskStatus(str(data["status"]).lower()),
             created_at=datetime.fromisoformat(data["created_at"]),
             started_at=datetime.fromisoformat(data["started_at"]) if data["started_at"] else None,
             completed_at=datetime.fromisoformat(data["completed_at"]) if data["completed_at"] else None,
@@ -466,7 +466,7 @@ class TaskQueue:
 
         cursor.execute("""
             SELECT task_id FROM tasks
-            WHERE status IN ('pending', 'retrying')
+            WHERE LOWER(status) IN ('pending', 'queued', 'retrying')
             AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
             AND (deadline IS NULL OR deadline > ?)
             AND (locked_by IS NULL OR locked_at < ?)
@@ -595,15 +595,15 @@ class TaskQueue:
 
         cursor.execute("""
             SELECT task_id FROM tasks
-            WHERE status = ?
+            WHERE LOWER(status) = ?
             ORDER BY created_at ASC
             LIMIT ?
-        """, (status.name, limit))
+        """, (status.value, limit))
 
         task_ids = [row[0] for row in cursor.fetchall()]
         conn.close()
 
-        return [task for task in self._load_task(tid) for tid in task_ids if self._load_task(tid)]
+        return [t for tid in task_ids if (t := self._load_task(tid))]
 
     def get_tasks_by_type(
         self,
@@ -662,7 +662,7 @@ class TaskQueue:
 
         cursor.execute("""
             SELECT * FROM tasks
-            WHERE status = 'queued'
+            WHERE LOWER(status) IN ('pending', 'queued')
             ORDER BY priority DESC, created_at ASC
             LIMIT ?
         """, (limit,))
@@ -768,9 +768,9 @@ class TaskQueue:
         # Count by status
         cursor.execute("""
             SELECT status, COUNT(*) as count FROM tasks
-            GROUP BY status
+            GROUP BY LOWER(status)
         """)
-        status_counts = {row[0]: row[1] for row in cursor.fetchall()}
+        status_counts = {str(row[0]).lower(): row[1] for row in cursor.fetchall()}
 
         # Calculate completed tasks count
         completed_count = status_counts.get("completed", 0)
@@ -810,9 +810,9 @@ class TaskQueue:
         # Count by status
         cursor.execute("""
             SELECT status, COUNT(*) as count FROM tasks
-            GROUP BY status
+            GROUP BY LOWER(status)
         """)
-        status_counts = {row[0]: row[1] for row in cursor.fetchall()}
+        status_counts = {str(row[0]).lower(): row[1] for row in cursor.fetchall()}
 
         # Count by priority
         cursor.execute("""
@@ -881,11 +881,15 @@ class TaskQueue:
         cursor.execute("""
             UPDATE tasks
             SET status = 'pending', locked_by = NULL, locked_at = NULL
-            WHERE status = 'running'
+            WHERE LOWER(status) = 'running'
         """)
 
         conn.commit()
         conn.close()
+
+        for task in self._tasks.values():
+            if task.status == TaskStatus.RUNNING:
+                task.status = TaskStatus.PENDING
 
         logger.info("TaskQueue shutdown complete")
 

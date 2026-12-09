@@ -279,14 +279,14 @@ class SchedulerDatabase:
         hashtags_json = json.dumps(job.hashtags) if job.hashtags else None
 
         def normalize_datetime(dt):
-            """Normalize datetime to UTC-aware for storage."""
+            """Normalize datetime to UTC ISO string for SQLite storage without adapter warnings."""
             if dt is None:
                 return None
             if dt.tzinfo is None:
                 # Naive datetime - assume UTC
-                return dt.replace(tzinfo=timezone.utc)
+                return dt.replace(tzinfo=timezone.utc).isoformat(sep=' ')
             # Convert to UTC
-            return dt.astimezone(timezone.utc)
+            return dt.astimezone(timezone.utc).isoformat(sep=' ')
 
         return {
             'id': job.id,
@@ -316,7 +316,11 @@ class SchedulerDatabase:
             'account_validated': 1 if job.account_validated else 0,
             'account_validation_error': job.account_validation_error,
             'scheduling_timezone': job.scheduling_timezone,
-            'original_local_time': job.original_local_time,
+            'original_local_time': (
+                job.original_local_time.isoformat(sep=' ')
+                if isinstance(job.original_local_time, datetime)
+                else job.original_local_time
+            ),
             'created_at': normalize_datetime(job.created_at),
         }
 
@@ -508,7 +512,7 @@ class SchedulerDatabase:
         Returns:
             List of SchedulerJob instances ordered by scheduled_time.
         """
-        now = datetime.now(timezone.utc)
+        now = datetime.now(timezone.utc).isoformat(sep=' ')
         with self._get_connection() as conn:
             rows = conn.execute('''
                 SELECT * FROM scheduler_jobs
@@ -742,7 +746,7 @@ class SchedulerDatabase:
             Next due SchedulerJob or None.
         """
         normalized = account.lstrip('@').lower()
-        now = datetime.now(timezone.utc)
+        now = datetime.now(timezone.utc).isoformat(sep=' ')
         with self._get_connection() as conn:
             row = conn.execute('''
                 SELECT * FROM scheduler_jobs
@@ -776,12 +780,21 @@ class SchedulerDatabase:
 
         with self._get_connection() as conn:
             if scheduled_time:
+                sched_str = (
+                    scheduled_time.astimezone(timezone.utc).isoformat(sep=' ')
+                    if isinstance(scheduled_time, datetime) and scheduled_time.tzinfo is not None
+                    else (
+                        scheduled_time.replace(tzinfo=timezone.utc).isoformat(sep=' ')
+                        if isinstance(scheduled_time, datetime)
+                        else scheduled_time
+                    )
+                )
                 row = conn.execute('''
                     SELECT * FROM scheduler_jobs
                     WHERE source_uuid = ?
                     AND target_account = ?
                     AND scheduled_time = ?
-                ''', (source_uuid, normalized, scheduled_time)).fetchone()
+                ''', (source_uuid, normalized, sched_str)).fetchone()
             else:
                 row = conn.execute('''
                     SELECT * FROM scheduler_jobs

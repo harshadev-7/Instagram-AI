@@ -19,10 +19,6 @@ from .models import (
     ComplianceApprovalNotification,
     CommentNotification,
     ApprovalCenterNotification,
-    QuietHoursConfig,
-    RetryPolicy,
-    DeduplicationConfig,
-    PriorityDeliveryConfig,
 )
 from .config import (
     NotificationConfig,
@@ -30,6 +26,10 @@ from .config import (
     PushConfig,
     SlackConfig,
     WebhookConfig,
+    QuietHoursConfig,
+    RetryPolicy,
+    DeduplicationConfig,
+    PriorityDeliveryConfig,
 )
 from .notification_service import NotificationService
 from .notification_storage import NotificationStorage
