@@ -1,0 +1,34 @@
+{
+  "skills": {
+    "enabled": [
+      "ig-audit",
+      "ig-caption",
+      "ig-carousel",
+      "ig-comment",
+      "ig-dm",
+      "ig-human",
+      "ig-plan",
+      "ig-profile",
+      "ig-reel",
+      "ig-reply",
+      "ig-repurpose",
+      "ig-story",
+      "ig-viral",
+      "video-shotcraft",
+      "video-use",
+      "animate",
+      "earshoot",
+      "eyes",
+      "real-sound",
+      "hyperframes:figma",
+      "hyperframes:hyperframes",
+      "hyperframes:hyperframes-cli",
+      "hyperframes:hyperframes-registry",
+      "hyperframes:media-use",
+      "hyperframes:remotion-to-hyperframes",
+      "hyperframes:reverse-any-video",
+      "hyperframes:slideshow",
+      "hyperframes:style-sampling"
+    ]
+  }
+}

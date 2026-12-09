@@ -1,10 +1,14 @@
-"""Read-only operator CLI for Instagram AI system.
+"""Instagram Operator CLI Package.
 
-This module provides a unified read-only status view for Claude Code operators,
-exposing account status, source registrations, publishing jobs, scheduled jobs,
-and integration workflows.
+This package provides operator interfaces for monitoring and controlling
+the Instagram automation system.
+
+Modules:
+    - cli: Read-only operator CLI for status checking
+    - control_cli: Interactive control CLI with human approval gate
 """
 
-from .cli import main, create_parser
+from .cli import main as operator_main
+from .control_cli import HumanApprovalGate
 
-__all__ = ["main", "create_parser"]
+__all__ = ['operator_main', 'HumanApprovalGate']

@@ -1,0 +1,204 @@
+# Instagram Account Configurations
+# Maintains all 4 managed Instagram accounts with per-account Reel editing profiles,
+# dedicated input folders, schedules, and safety gates.
+
+accounts:
+  # Primary connected test account (Verified in Meta Developer App)
+  kanki._7:
+    handle: "kanki._7"
+    instagram_user_id: "17841480621914094"
+    enabled: true
+    niche: "lifestyle"
+    content_dir: "media/input/kanki._7"
+    edit_style: "cinematic"
+    target_duration: 15.0
+    add_captions: false
+    background_music: null
+    auto_source:
+      - "local_clips"
+      - "pexels"
+      - "pixabay"
+      - "ai_visual"
+    source_queries:
+      - "cinematic dark aesthetic vertical"
+      - "moody city night neon"
+      - "dramatic clouds sunset"
+    voice_profile:
+      tone: "authentic and creative"
+      style: "storytelling with visual pacing"
+      humor_level: "light"
+      formality: "casual"
+    posting_times:
+      - 9   # 9 AM
+      - 13  # 1 PM
+      - 19  # 7 PM
+    daily_post_cap: 2
+    hashtags:
+      - "#reels"
+      - "#cinematic"
+      - "#lifestyle"
+      - "#dailyvibes"
+      - "#creator"
+    allowed_sources:
+      - "local_clips"
+      - "own_ideas"
+    auto_approve: false
+    rights_tracking:
+      music: ["audio_library_free", "original_audio"]
+      images: ["own_media"]
+
+  # Account 2 - Fitness niche (high-energy Reel editing)
+  core_vantage:
+    handle: "core_vantage"
+    instagram_user_id: "17841446171232373"
+    enabled: true
+    niche: "fitness"
+    content_dir: "media/input/core_vantage"
+    edit_style: "high_energy"
+    target_duration: 20.0
+    add_captions: false
+    background_music: null
+    auto_source:
+      - "local_clips"
+      - "pexels"
+      - "pixabay"
+      - "ai_visual"
+    source_queries:
+      - "gym workout athlete portrait"
+      - "sprint training track vertical"
+      - "weightlifting gym fitness"
+    voice_profile:
+      tone: "authoritative yet approachable"
+      style: "instructional with motivation"
+      humor_level: "light"
+      formality: "casual professional"
+    posting_times:
+      - 6
+      - 12
+      - 18
+    daily_post_cap: 2
+    hashtags:
+      - "#fitness"
+      - "#workout"
+      - "#fitnessmotivation"
+      - "#gym"
+      - "#healthylifestyle"
+    allowed_sources:
+      - "local_clips"
+      - "own_ideas"
+    auto_approve: false
+    rights_tracking:
+      music: ["audio_library_free"]
+      images: ["own_photos"]
+
+  # Account 3 - Cooking / Recipe niche (vibrant Reel editing)
+  culinora.official:
+    handle: "culinora.official"
+    instagram_user_id: "17841450950151387"
+    enabled: true
+    niche: "cooking"
+    content_dir: "media/input/culinora.official"
+    edit_style: "vibrant"
+    target_duration: 25.0
+    add_captions: false
+    background_music: null
+    auto_source:
+      - "local_clips"
+      - "pexels"
+      - "pixabay"
+      - "ai_visual"
+    source_queries:
+      - "chef cooking flame pan"
+      - "gourmet food plating close up"
+      - "fresh pasta kitchen"
+    voice_profile:
+      tone: "warm and inviting"
+      style: "step-by-step recipe with tips"
+      humor_level: "moderate"
+      formality: "casual"
+    posting_times:
+      - 7
+      - 11
+      - 17
+    daily_post_cap: 2
+    hashtags:
+      - "#cooking"
+      - "#recipe"
+      - "#homemade"
+      - "#foodie"
+      - "#delicious"
+    allowed_sources:
+      - "local_clips"
+      - "own_ideas"
+    auto_approve: false
+    rights_tracking:
+      music: ["audio_library_free"]
+      images: ["own_photos"]
+
+  # Account 4 - Tech / Tutorials niche (clean Reel editing)
+  tech_vantage:
+    handle: "tech_vantage"
+    instagram_user_id: "17841452987945316"
+    enabled: true
+    niche: "tech"
+    content_dir: "media/input/tech_vantage"
+    edit_style: "clean"
+    target_duration: 30.0
+    add_captions: false
+    background_music: null
+    auto_source:
+      - "local_clips"
+      - "pexels"
+      - "pixabay"
+      - "ai_visual"
+    source_queries:
+      - "developer coding dark desk"
+      - "ai technology neon abstract"
+      - "futuristic setup screen"
+    voice_profile:
+      tone: "knowledgeable and concise"
+      style: "direct tutorial and breakdown"
+      humor_level: "light"
+      formality: "professional casual"
+    posting_times:
+      - 8
+      - 14
+      - 20
+    daily_post_cap: 2
+    hashtags:
+      - "#tech"
+      - "#ai"
+      - "#coding"
+      - "#productivity"
+      - "#techtips"
+    allowed_sources:
+      - "local_clips"
+      - "own_ideas"
+    auto_approve: false
+    rights_tracking:
+      music: ["royalty_free_tech"]
+      images: ["screenshots", "own_graphics"]
+
+# Global settings
+global:
+  max_retries: 3
+  base_delay_seconds: 5
+  max_delay_seconds: 30
+  stop_file: "STOP"
+  max_daily_errors: 10
+  dry_run: false
+
+# Niche research configuration
+content_research:
+  lifestyle:
+    sources: ["local_clips", "own_ideas", "instagram_lifestyle"]
+    exclude_keywords: ["brand_name", "watermark"]
+  fitness:
+    sources: ["local_clips", "own_ideas", "youtube_fitness_channels"]
+    exclude_keywords: ["copyrighted", "trademarked"]
+  cooking:
+    sources: ["local_clips", "own_ideas", "youtube_cooking_channels"]
+    exclude_keywords: ["restaurant", "chain"]
+  tech:
+    sources: ["local_clips", "own_ideas", "tech_news_sites"]
+    exclude_keywords: ["logo_usage", "trademark"]
