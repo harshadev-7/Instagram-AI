@@ -6,6 +6,7 @@ media/published/*
 media/references/*
 media/output/*
 media/tmp/
+media/uploads/
 !media/input/.gitkeep
 !media/processed/.gitkeep
 !media/published/.gitkeep
@@ -20,6 +21,9 @@ data/.account_key
 data/*.db
 data/**/*.db
 data/**/*.db-*
+data/*.jsonl
+data/**/*.jsonl
+data/KILL_SWITCH
 data/*.sqlite
 data/**/*.sqlite
 data/*.sqlite-journal
@@ -92,3 +96,4 @@ coverage.xml
 # Local agent settings & temporary test output
 .claude/settings.local.json
 pytest_collect_output.txt
+STOP
