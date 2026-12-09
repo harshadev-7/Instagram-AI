@@ -15,6 +15,7 @@ from .models import VideoSource, Platform, AcquisitionMethod, AcquisitionStatus,
 from .source_registry import SourceRegistry
 from .config import DownloadConfig
 from .analysis import compute_file_hash
+from backend.common import get_paths
 
 
 @dataclass
@@ -108,9 +109,10 @@ class ManualUploadHandler:
         # Generate UUID
         source_uuid = f"manual_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{file_path.stem}"
 
-        # Copy file to media/input directory
-        output_dir = Path("media/input")
-        output_dir.mkdir(parents=True, exist_ok=True)
+        # Copy file to input directory
+        paths = get_paths()
+        paths.ensure_directories()
+        output_dir = paths.input_dir
         output_filename = f"{source_uuid[:8]}_{file_path.name}"
         output_path = output_dir / output_filename
 

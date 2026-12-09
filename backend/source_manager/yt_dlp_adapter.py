@@ -18,6 +18,7 @@ import tempfile
 from .models import VideoSource, Platform, AcquisitionMethod, AcquisitionStatus
 from .source_registry import SourceRegistry
 from .config import DownloadConfig
+from backend.common import get_paths
 
 
 @dataclass
@@ -142,8 +143,9 @@ class YTDLPAdapter:
             )
 
         if output_dir is None:
-            output_dir = Path("media/input")
-        output_dir.mkdir(parents=True, exist_ok=True)
+            paths = get_paths()
+            paths.ensure_directories()
+            output_dir = paths.input_dir
 
         # Log consent
         log_entry = {

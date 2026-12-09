@@ -250,25 +250,41 @@ class CommentService:
         self.approval_center.reject(request_id, rejector, reason, suggested_alt)
 
     def send_approved_replies(self) -> Dict[str, int]:
-        """Send all approved replies (placeholder for actual send logic)."""
+        """Send all approved replies (live Graph API if LiveGraphAPIClient active, else mock)."""
         approved = self.approval_center.get_approved_replies()
         sent_count = 0
+        failed_count = 0
+
+        from .ingestion import LiveGraphAPIClient
+        is_live = isinstance(self.ingestion._graph_client, LiveGraphAPIClient)
 
         for request_id, reply in approved.items():
-            # In production, this would call Instagram API
-            # For now, mark as sent
-            if self.approval_center.mark_sent(request_id, f"reply_{uuid.uuid4()}"):
+            comment = self.storage.get(reply.comment_id)
+            account_id = getattr(comment, 'account_id', 'default') if comment else 'default'
+
+            if is_live:
+                try:
+                    graph_reply_id = self.ingestion._graph_client.reply_to_comment(
+                        comment_id=reply.comment_id,
+                        message=reply.reply_text,
+                        account_id=account_id,
+                    )
+                except Exception as e:
+                    logger.error(f"Live reply failed for comment {reply.comment_id}: {e}")
+                    failed_count += 1
+                    continue
+            else:
+                graph_reply_id = f"reply_{uuid.uuid4()}"
+
+            if self.approval_center.mark_sent(request_id, graph_reply_id):
                 sent_count += 1
                 logger.info(f"Sent reply for comment {reply.comment_id}")
-
-                # Get the comment to send notification
-                comment = self.storage.get(reply.comment_id)
                 if comment:
                     self._send_comment_reply_sent_notification(
-                        comment, reply.reply_text, getattr(comment, 'account_id', 'default')
+                        comment, reply.reply_text, account_id
                     )
 
-        return {"sent": sent_count}
+        return {"sent": sent_count, "failed": failed_count}
 
     def get_comment_stats(
         self,

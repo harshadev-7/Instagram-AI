@@ -21,6 +21,7 @@ from .models import VideoSource, Platform, AcquisitionMethod, AcquisitionStatus
 from .config import DownloadConfig
 from .source_registry import SourceRegistry
 from .analysis import compute_file_hash
+from backend.common import get_paths
 
 
 @dataclass
@@ -190,8 +191,9 @@ class DownloadManager:
             )
 
         url = str(source.source_url)
-        output_dir = Path("media/input")
-        output_dir.mkdir(parents=True, exist_ok=True)
+        paths = get_paths()
+        paths.ensure_directories()
+        output_dir = paths.input_dir
 
         redirect_chain = []
         current_url = url

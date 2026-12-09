@@ -11,8 +11,11 @@ from typing import Optional, List, Dict, Any
 import logging
 import json
 import hashlib
+import time
 from pathlib import Path
 from dataclasses import dataclass, field
+
+import httpx
 
 from .models import Comment, CommentStatus
 from .config import CommentConfig
@@ -371,6 +374,132 @@ class MockGraphAPIClient:
         )
 
 
+class LiveGraphAPIClient(MockGraphAPIClient):
+    """Live Instagram Graph API client for comment ingestion and replies."""
+
+    FB_GRAPH_BASE = "https://graph.facebook.com/v27.0"
+    IG_GRAPH_BASE = "https://graph.instagram.com/v27.0"
+
+    def _base_url_for_token(self, token: str) -> str:
+        return self.IG_GRAPH_BASE if token.startswith("IG") else self.FB_GRAPH_BASE
+
+    def _resolve_token(self, account_id: str) -> str:
+        token = self.get_account_token(account_id) or self.config.instagram_access_token
+        if not token:
+            raise ValueError(f"No access token configured for account '{account_id}'")
+        return token
+
+    def fetch_recent_media(
+        self,
+        ig_user_id: str,
+        account_id: str = "default",
+        limit: int = 10,
+    ) -> List[Dict[str, Any]]:
+        """Fetch recent published media IDs/permalinks for an Instagram Business/Creator account."""
+        token = self._resolve_token(account_id)
+        base = self._base_url_for_token(token)
+        url = f"{base}/{ig_user_id}/media"
+        params = {
+            "fields": "id,caption,media_type,media_product_type,permalink,timestamp,comments_count",
+            "limit": limit,
+            "access_token": token,
+        }
+        with httpx.Client(timeout=30.0) as client:
+            resp = client.get(url, params=params)
+        self._rate_limit_info = extract_rate_limit_headers(dict(resp.headers))
+        if resp.status_code != 200:
+            raise RuntimeError(f"Failed to fetch media ({resp.status_code}): {resp.text}")
+        return resp.json().get("data", [])
+
+    def fetch_comments(
+        self,
+        media_id: str,
+        account_id: str = "default",
+        limit: int = 100,
+        before: Optional[str] = None,
+        after: Optional[str] = None,
+        since: Optional[datetime] = None,
+        until: Optional[datetime] = None,
+        fields: Optional[List[str]] = None,
+    ) -> GraphAPIResponse:
+        """Fetch live comments from Graph API GET /{media-id}/comments."""
+        token = self._resolve_token(account_id)
+        base = self._base_url_for_token(token)
+        url = f"{base}/{media_id}/comments"
+        requested_fields = ",".join(fields or ["id", "text", "username", "timestamp", "like_count"])
+        params: Dict[str, Any] = {
+            "fields": requested_fields,
+            "limit": min(limit, 100),
+            "access_token": token,
+        }
+        if after:
+            params["after"] = after
+        if before:
+            params["before"] = before
+
+        with httpx.Client(timeout=30.0) as client:
+            resp = client.get(url, params=params)
+
+        headers = dict(resp.headers)
+        self._rate_limit_info = extract_rate_limit_headers(headers)
+
+        if resp.status_code != 200:
+            return GraphAPIResponse(
+                data=[],
+                paging={},
+                summary={"error": resp.text},
+                headers=headers,
+                status_code=resp.status_code,
+            )
+
+        payload = resp.json()
+        rows = payload.get("data", [])
+        if since or until:
+            filtered = []
+            for row in rows:
+                ts_raw = row.get("timestamp")
+                if not ts_raw:
+                    filtered.append(row)
+                    continue
+                try:
+                    ts = datetime.fromisoformat(ts_raw.replace("Z", "+00:00"))
+                    if since and ts < (since if since.tzinfo else ts.tzinfo and since.replace(tzinfo=ts.tzinfo) or since):
+                        continue
+                    if until and ts > (until if until.tzinfo else ts.tzinfo and until.replace(tzinfo=ts.tzinfo) or until):
+                        continue
+                except ValueError:
+                    pass
+                filtered.append(row)
+            rows = filtered
+
+        return GraphAPIResponse(
+            data=rows,
+            paging=payload.get("paging", {}),
+            summary=payload.get("summary", {"total_count": len(rows)}),
+            headers=headers,
+            status_code=200,
+        )
+
+    def reply_to_comment(
+        self,
+        comment_id: str,
+        message: str,
+        account_id: str = "default",
+    ) -> str:
+        """Post a live reply to an Instagram comment via POST /{comment-id}/replies."""
+        token = self._resolve_token(account_id)
+        base = self._base_url_for_token(token)
+        url = f"{base}/{comment_id}/replies"
+        with httpx.Client(timeout=30.0) as client:
+            resp = client.post(
+                url,
+                data={"message": message, "access_token": token},
+            )
+        if resp.status_code != 200:
+            raise RuntimeError(f"Failed to post reply ({resp.status_code}): {resp.text}")
+        return resp.json().get("id", "")
+
+
 class CommentIngestion:
     """Ingests comments from Instagram Graph API.
 
@@ -383,11 +512,12 @@ class CommentIngestion:
     - Error handling and logging
     """
 
-    def __init__(self, config: Optional[CommentConfig] = None):
+    def __init__(self, config: Optional[CommentConfig] = None, live_mode: bool = False):
         """Initialize the comment ingestion service.
 
         Args:
             config: Configuration for Instagram API access
+            live_mode: When True, uses LiveGraphAPIClient instead of MockGraphAPIClient
         """
         from zoneinfo import ZoneInfo
         self.config = config or CommentConfig()
@@ -397,14 +527,20 @@ class CommentIngestion:
         if not self.config.instagram_access_token:
             self._safe_logger.warning("No Instagram access token configured")
 
-        # Initialize mock Graph API client
-        self._graph_client = MockGraphAPIClient(self.config)
+        # Initialize Graph API client (mock by default for safe tests)
+        self._graph_client = LiveGraphAPIClient(self.config) if live_mode else MockGraphAPIClient(self.config)
 
         # Session tracking for incremental sync (per account)
         self._checkpoints: Dict[str, AccountCheckpoint] = {}  # key: f"{account_id}:{media_id}"
 
         # Deduplication tracking
         self._seen_comment_ids: set = set()
+
+    def enable_live_api(self, access_token: Optional[str] = None) -> None:
+        """Switch ingestion client to LiveGraphAPIClient."""
+        if access_token:
+            self.config.instagram_access_token = access_token
+        self._graph_client = LiveGraphAPIClient(self.config)
 
     def set_mock_comments(self, media_id: str, comments: List[Dict[str, Any]]) -> None:
         """Set mock comments for testing."""

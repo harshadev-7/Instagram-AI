@@ -16,6 +16,7 @@ from .models import VideoSource
 from .source_registry import SourceRegistry
 from .config import Config, FFmpegConfig
 from .editor_interface import VideoMetadata, VideoAnalysis, AudioAnalysis, VideoCodec, AudioCodec
+from backend.common import get_paths
 
 
 @dataclass
@@ -235,8 +236,9 @@ def analyze_video(
     # Save report
     report_path = None
     if save_reports:
-        report_dir = Path("media/references")
-        report_dir.mkdir(parents=True, exist_ok=True)
+        paths = get_paths()
+        paths.ensure_directories()
+        report_dir = paths.references_dir
         report_path = report_dir / f"{source.uuid}_analysis.json"
 
         report_data = {

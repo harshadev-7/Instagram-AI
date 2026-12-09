@@ -76,7 +76,18 @@ class PublishingDatabase:
                 self._apply_migration_v2(conn)
                 current_version = 2
 
+            self._ensure_columns(conn)
             conn.commit()
+
+    def _ensure_columns(self, conn: sqlite3.Connection) -> None:
+        """Backfill optional columns on pre-existing databases without bumping schema version."""
+        columns = {col[1] for col in conn.execute("PRAGMA table_info(publishing_jobs)").fetchall()}
+        for col_name, col_type in (
+            ("compliance_check_id", "TEXT"),
+            ("platform", "TEXT"),
+        ):
+            if col_name not in columns:
+                conn.execute(f"ALTER TABLE publishing_jobs ADD COLUMN {col_name} {col_type}")
 
     def _get_current_version(self, conn: sqlite3.Connection) -> int:
         """Get current migration version.
@@ -315,10 +326,14 @@ class PublishingDatabase:
             'publish_response': publish_response_json,
             'compliance_check_id': job.compliance_check_id,
             'platform': job.platform,
-            'created_at': job.created_at,
-            'started_at': job.started_at,
-            'completed_at': job.completed_at,
-            'scheduled_publish_time': job.scheduled_publish_time,
+            'created_at': job.created_at.isoformat() if isinstance(job.created_at, datetime) else job.created_at,
+            'started_at': job.started_at.isoformat() if isinstance(job.started_at, datetime) else job.started_at,
+            'completed_at': job.completed_at.isoformat() if isinstance(job.completed_at, datetime) else job.completed_at,
+            'scheduled_publish_time': (
+                job.scheduled_publish_time.isoformat()
+                if isinstance(job.scheduled_publish_time, datetime)
+                else job.scheduled_publish_time
+            ),
         }
 
     def add(self, job: PublishingJob) -> PublishingJob:

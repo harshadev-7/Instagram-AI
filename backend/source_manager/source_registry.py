@@ -129,6 +129,13 @@ class SourceRegistry:
             CREATE INDEX IF NOT EXISTS idx_video_sources_status
             ON video_sources(acquisition_status)
         ''')
+        cols = {
+            row[1]
+            for row in conn.execute("PRAGMA table_info(video_sources)").fetchall()
+        }
+        if 'compliance_check_id' not in cols:
+            conn.execute('ALTER TABLE video_sources ADD COLUMN compliance_check_id TEXT')
+
         conn.execute('''
             CREATE INDEX IF NOT EXISTS idx_video_sources_compliance
             ON video_sources(compliance_check_id)
