@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Instagram AI • Unified Monitoring Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131a2e;
+      --panel-alt: #18213a;
+      --border: #263253;
+      --text: #e8eefc;
+      --muted: #93a3c8;
+      --accent: #6c8cff;
+      --green: #2ad18b;
+      --amber: #f5b942;
+      --red: #f25f6d;
+      --cyan: #3fd2e8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #162040 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 16, 32, 0.9);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { font-size: 1.15rem; margin: 0; font-weight: 700; letter-spacing: 0.2px; }
+    .brand small { color: var(--muted); display: block; font-size: 0.78rem; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .pill.ok { background: rgba(42, 209, 139, 0.14); color: var(--green); border-color: rgba(42, 209, 139, 0.35); }
+    .pill.warn { background: rgba(245, 185, 66, 0.14); color: var(--amber); border-color: rgba(245, 185, 66, 0.35); }
+    .pill.err { background: rgba(242, 95, 109, 0.15); color: var(--red); border-color: rgba(242, 95, 109, 0.35); }
+    .pill.info { background: rgba(63, 210, 232, 0.12); color: var(--cyan); border-color: rgba(63, 210, 232, 0.3); }
+    .pill.muted { background: rgba(147, 163, 200, 0.12); color: var(--muted); border-color: rgba(147, 163, 200, 0.25); }
+    button {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button.danger { background: rgba(242, 95, 109, 0.16); border-color: rgba(242, 95, 109, 0.45); color: #ff8f99; }
+    button.success { background: rgba(42, 209, 139, 0.16); border-color: rgba(42, 209, 139, 0.45); color: #7af0bc; }
+    main { max-width: 1400px; margin: 0 auto; padding: 20px 24px 48px; }
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .stat-card .label { color: var(--muted); font-size: 0.78rem; margin-bottom: 6px; }
+    .stat-card .value { font-size: 1.65rem; font-weight: 700; }
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 24px 0 12px;
+      gap: 10px;
+    }
+    .section-title h2 { font-size: 1.02rem; margin: 0; font-weight: 600; }
+    .accounts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(305px, 1fr));
+      gap: 14px;
+    }
+    .account-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .account-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .account-handle { font-size: 1.08rem; font-weight: 700; }
+    .kv-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 12px;
+      font-size: 0.82rem;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .kv span { display: block; color: var(--muted); font-size: 0.72rem; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #091024; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--panel-alt); color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.4px; }
+    tr:last-child td { border-bottom: none; }
+    .empty { padding: 24px; text-align: center; color: var(--muted); font-size: 0.88rem; }
+    .mono { font-family: Consolas, "Courier New", monospace; font-size: 0.8rem; }
+    pre.logbox {
+      margin: 0;
+      padding: 14px;
+      max-height: 360px;
+      overflow: auto;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: #c8d6f5;
+      background: #080c17;
+    }
+    select {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+    }
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 16, 0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      max-width: 520px;
+      width: 100%;
+      padding: 16px;
+    }
+    .modal-card video { width: 100%; max-height: 68vh; border-radius: 10px; background: #000; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div>
+        <h1>Instagram AI • Unified Control Dashboard</h1>
+        <small id="metaInfo">Loading environment...</small>
+      </div>
+    </div>
+    <div class="toolbar">
+      <span id="systemBadge" class="pill ok">SYSTEM READY</span>
+      <span id="callbackBadge" class="pill muted">Port 8081: Checking</span>
+      <select id="accountFilter" onchange="renderActiveTab()">
+        <option value="">All Accounts</option>
+      </select>
+      <button onclick="loadOverview()">Refresh</button>
+      <button id="stopBtn" class="danger" onclick="toggleStop('stop')">Emergency STOP</button>
+      <button id="resumeBtn" class="success" onclick="toggleStop('clear')" style="display:none;">Clear STOP</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="stats-row" id="statsRow"></div>
+
+    <div class="section-title">
+      <h2>All Configured Accounts (config/accounts.yaml + data/accounts.db)</h2>
+      <small style="color:var(--muted)" id="lastUpdated"></small>
+    </div>
+    <div class="accounts-grid" id="accountsGrid"></div>
+
+    <div class="section-title">
+      <h2>Operations Monitor</h2>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="approvals" onclick="switchTab('approvals')">Pending Approvals</button>
+      <button class="tab-btn" data-tab="sourcing" onclick="switchTab('sourcing')">Auto-Sourcing &amp; AI Reels</button>
+      <button class="tab-btn" data-tab="skills" onclick="switchTab('skills')">Skills &amp; Agents</button>
+      <button class="tab-btn" data-tab="publishing" onclick="switchTab('publishing')">Publishing Jobs</button>
+      <button class="tab-btn" data-tab="scheduler" onclick="switchTab('scheduler')">Scheduler Queue</button>
+      <button class="tab-btn" data-tab="comments" onclick="switchTab('comments')">Comments &amp; Replies</button>
+      <button class="tab-btn" data-tab="media" onclick="switchTab('media')">Edited Reels &amp; Media</button>
+      <button class="tab-btn" data-tab="logs" onclick="switchTab('logs')">Logs</button>
+    </div>
+
+    <div class="panel" id="tabContainer"></div>
+  </main>
+
+  <div class="modal-backdrop" id="videoModal" onclick="closeModal(event)">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong id="videoTitle" class="mono"></strong>
+        <button onclick="closeModal()">Close</button>
+      </div>
+      <video id="videoPlayer" controls playsinline></video>
+    </div>
+  </div>
+
+  <script>
+    let state = null;
+    let activeTab = 'approvals';
+
+    function esc(v) {
+      if (v === null || v === undefined) return '';
+      return String(v)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function statusPill(status) {
+      const s = String(status || 'unknown').toLowerCase();
+      if (['connected', 'completed', 'published', 'approved', 'sent'].includes(s)) return `<span class="pill ok">${esc(status)}</span>`;
+      if (['pending_auth', 'pending_approval', 'pending', 'queued', 'processing', 'scheduled', 'not_in_db'].includes(s)) return `<span class="pill warn">${esc(status)}</span>`;
+      if (['error', 'failed', 'rejected', 'token_expired'].includes(s)) return `<span class="pill err">${esc(status)}</span>`;
+      return `<span class="pill muted">${esc(status)}</span>`;
+    }
+
+    async function loadOverview() {
+      const res = await fetch('/api/overview');
+      state = await res.json();
+      renderHeader();
+      renderStats();
+      renderAccounts();
+      populateFilter();
+      renderActiveTab();
+    }
+
+    function renderHeader() {
+      const sys = state.system;
+      const tools = (state.skills_and_agents && state.skills_and_agents.tools) || {};
+      const src = state.sourcing || {};
+      document.getElementById('lastUpdated').textContent = `Last updated: ${state.generated_at}`;
+      document.getElementById('metaInfo').textContent =
+        `Storage: ${sys.storage_type} • FFmpeg: ${tools.ffmpeg ? 'OK' : 'Missing'} • yt-dlp: ${tools.yt_dlp ? 'OK' : 'Missing'} • Whisper: ${tools.whisper_python ? 'OK' : 'Missing'} • Pexels/Pixabay: ${src.ready ? 'Ready' : 'AI Visual Fallback'}`;
+
+      const badge = document.getElementById('systemBadge');
+      const stopBtn = document.getElementById('stopBtn');
+      const resumeBtn = document.getElementById('resumeBtn');
+      if (sys.stop_file_active || sys.kill_switch_active) {
+        badge.className = 'pill err';
+        badge.textContent = sys.kill_switch_active ? 'KILL SWITCH ACTIVE' : 'STOP FILE ACTIVE';
+        stopBtn.style.display = 'none';
+        resumeBtn.style.display = 'inline-block';
+      } else if (sys.dry_run_global) {
+        badge.className = 'pill warn';
+        badge.textContent = 'DRY-RUN MODE';
+        stopBtn.style.display = 'inline-block';
+        resumeBtn.style.display = 'none';
+      } else {
+        badge.className = 'pill ok';
+        badge.textContent = 'SYSTEM ACTIVE';
+        stopBtn.style.display = 'inline-block';
+        resumeBtn.style.display = 'none';
+      }
+
+      const cb = document.getElementById('callbackBadge');
+      if (sys.port_8081_callback_online) {
+        cb.className = 'pill ok';
+        cb.textContent = 'Port 8081 (OAuth/Media): ONLINE';
+      } else {
+        cb.className = 'pill muted';
+        cb.textContent = 'Port 8081 (OAuth/Media): IDLE';
+      }
+    }
+
+    function renderStats() {
+      const s = state.summary;
+      const sk = state.skills_and_agents || {};
+      const src = state.sourcing || {};
+      const cards = [
+        ['Configured Accounts', `${s.connected_accounts} / ${s.configured_accounts} connected`],
+        ['Pending Approvals', s.pending_approvals],
+        ['Publishing Jobs', s.publishing_jobs],
+        ['Auto-Sourced Clips', src.sources_count || 0],
+        ['AI / Skill Reels', src.ai_reels_generated || 0],
+        ['Active Skills & Agents', `${(sk.claude_skills || []).length} skills / ${(sk.claude_agents || []).length} agents`],
+      ];
+      document.getElementById('statsRow').innerHTML = cards.map(([l, v]) => `
+        <div class="stat-card">
+          <div class="label">${esc(l)}</div>
+          <div class="value">${esc(v)}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderAccounts() {
+      const grid = document.getElementById('accountsGrid');
+      grid.innerHTML = state.accounts.map(acc => {
+        const latestBtn = acc.latest_output_reel
+          ? `<button onclick="openVideo('${esc(acc.latest_output_reel.rel_path)}')">Preview Latest Reel</button>`
+          : `<span style="color:var(--muted);font-size:0.78rem">No output reels yet</span>`;
+        return `
+          <div class="account-card">
+            <div class="account-top">
+              <div>
+                <div class="account-handle">@${esc(acc.handle)}</div>
+                <div class="mono" style="color:var(--muted)">IG ID: ${esc(acc.instagram_user_id || 'Unassigned')}</div>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+                ${statusPill(acc.account_status)}
+                <span class="pill ${acc.enabled ? 'info' : 'muted'}">${acc.enabled ? 'Enabled' : 'Disabled Slot'}</span>
+              </div>
+            </div>
+            <div class="kv-grid">
+              <div class="kv"><span>Niche</span>${esc(acc.niche)}</div>
+              <div class="kv"><span>Edit Style</span>${esc(acc.edit_style)} (${esc(acc.target_duration)}s)</div>
+              <div class="kv"><span>Input Folder (${acc.input_clips_count})</span><span class="mono">${esc(acc.content_dir)}</span></div>
+              <div class="kv"><span>Output Reels / Cap</span>${acc.output_reels_count} edited • Cap ${acc.daily_post_cap}/day</div>
+              <div class="kv"><span>Schedule Hours</span>${esc((acc.posting_times || []).join(', ') || '-')}</div>
+              <div class="kv"><span>Auto-Source Chain</span>${esc((acc.auto_source || []).join(' -> '))}</div>
+              <div class="kv"><span>Whisper Captions</span>${acc.add_captions ? 'Auto ASR Enabled' : 'Disabled'}</div>
+              <div class="kv"><span>Approval Gate</span>${acc.auto_approve ? 'Auto Approve' : 'Human Approval Required'}</div>
+            </div>
+            ${acc.connection_error ? `<div class="pill err">Error: ${esc(acc.connection_error)}</div>` : ''}
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.78rem;color:var(--muted);">
+              <span>Jobs: ${acc.publishing_jobs_count} pub / ${acc.scheduled_jobs_count} sched</span>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <button class="success" onclick="runAccountAgent('${esc(acc.handle)}')" ${acc.agent_running ? 'disabled' : ''}>${acc.agent_running ? 'Running...' : 'Generate & Edit Reel'}</button>
+                ${latestBtn}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function populateFilter() {
+      const sel = document.getElementById('accountFilter');
+      const cur = sel.value;
+      const handles = state.accounts.map(a => a.handle);
+      sel.innerHTML = `<option value="">All Accounts</option>` +
+        handles.map(h => `<option value="${esc(h)}">@${esc(h)}</option>`).join('');
+      sel.value = handles.includes(cur) ? cur : '';
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+      renderActiveTab();
+    }
+
+    function filterRows(rows, field) {
+      const acct = document.getElementById('accountFilter').value.toLowerCase();
+      if (!acct) return rows;
+      return rows.filter(r => String(r[field] || '').replace(/^@/, '').toLowerCase() === acct);
+    }
+
+    function renderActiveTab() {
+      if (!state) return;
+      const box = document.getElementById('tabContainer');
+
+      if (activeTab === 'sourcing') {
+        const act = filterRows(state.agent_activity || [], 'account');
+        const srcs = filterRows(state.sources || [], 'target_account');
+        const sr = state.sourcing || {};
+        const sys = state.system || {};
+        const headerHtml = `<div style="padding:14px;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel-alt);">
+          <span class="pill ${sr.pexels_configured ? 'ok' : 'warn'}">Pexels API: ${sr.pexels_configured ? 'Configured' : 'No Key (optional)'}</span>
+          <span class="pill ${sr.pixabay_configured ? 'ok' : 'warn'}">Pixabay API: ${sr.pixabay_configured ? 'Configured' : 'No Key (optional)'}</span>
+          <span class="pill ${sys.gemini_configured || sys.openai_configured ? 'ok' : 'info'}">AI Visuals: ${sys.gemini_configured || sys.openai_configured ? 'Cloud + Procedural Ready' : 'Procedural Motion Engine Active'}</span>
+          <span class="pill ${sys.ytdlp_enabled_config ? 'ok' : 'muted'}">yt-dlp Consent Gate: ${sys.ytdlp_enabled_config ? 'Enabled (Rights-Verified Only)' : 'Safe Disabled Default'}</span>
+        </div>`;
+        const actTable = act.length
+          ? `<table><thead><tr><th>Account</th><th>Style</th><th>Source</th><th>Hook Formula</th><th>Hook Score</th><th>Human Score</th><th>Output</th></tr></thead><tbody>` +
+            act.map(a => `<tr>
+              <td>@${esc(a.account)}</td>
+              <td><span class="pill info">${esc(a.edit_style)}</span></td>
+              <td><span class="pill muted">${esc(a.source_provider)}</span></td>
+              <td>${esc(a.hook_formula)}</td>
+              <td>${a.hook_score != null ? `<span class="pill ${a.hook_score >= 70 ? 'ok' : 'warn'}">${esc(a.hook_score)} ${esc(a.hook_verdict)}</span>` : '-'}</td>
+              <td>${a.human_score != null ? `<span class="pill ${a.human_score >= 70 ? 'ok' : 'warn'}">${esc(a.human_score)} ${esc(a.human_verdict)}</span>` : '-'}</td>
+              <td class="mono">${esc((a.video_path || '').split(/[\\/]/).pop())}</td>
+            </tr>`).join('') + `</tbody></table>`
+          : `<div class="empty">No AI-edited Reel activity logged yet. Click "Generate & Edit Reel" on any account above.</div>`;
+        const srcTable = srcs.length
+          ? `<div style="padding:10px 14px;background:var(--panel-alt);border-top:1px solid var(--border);border-bottom:1px solid var(--border);font-weight:600;font-size:0.85rem;">Tracked Rights-Verified Sources (data/source_manager.db)</div>
+            <table><thead><tr><th>Account</th><th>Platform</th><th>Rights</th><th>Method</th><th>Status</th><th>License / Notes</th></tr></thead><tbody>` +
+            srcs.map(s => `<tr>
+              <td>@${esc(s.target_account)}</td>
+              <td>${esc(s.platform)}</td>
+              <td>${statusPill(s.rights_status === 'user_confirmed_own' || s.rights_status === 'user_confirmed_licensed' ? 'approved' : s.rights_status)}</td>
+              <td class="mono">${esc(s.acquisition_method)}</td>
+              <td>${statusPill(s.acquisition_status)}</td>
+              <td style="font-size:0.78rem;color:var(--muted)">${esc(s.rights_notes)}</td>
+            </tr>`).join('') + `</tbody></table>`
+          : '';
+        box.innerHTML = headerHtml + actTable + srcTable;
+        return;
+      }
+
+      if (activeTab === 'skills') {
+        const sk = state.skills_and_agents || {};
+        const skills = sk.claude_skills || [];
+        const agents = sk.claude_agents || [];
+        const globals = sk.global_agent_skills || [];
+        const tools = sk.tools || {};
+        const toolsBar = `<div style="padding:14px;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:8px;background:var(--panel-alt);">` +
+          Object.entries(tools).map(([k, v]) => `<span class="pill ${v ? 'ok' : 'muted'}">${esc(k)}: ${v ? 'READY' : 'Unavailable'}</span>`).join('') +
+          `<span class="pill info">Hook Formulas: ${esc(sk.hook_formulas_count || 0)}</span>` +
+          `<span class="pill info">Slop Lexicon: ${esc(sk.slop_terms_count || 0)} terms</span>` +
+          `</div>`;
+        const agentsHtml = `<div style="padding:10px 14px;background:var(--panel-alt);border-bottom:1px solid var(--border);font-weight:600;font-size:0.85rem;">.claude/agents Specialist Integrations (${agents.length})</div>` +
+          `<table><thead><tr><th>Agent</th><th>Description</th><th>File</th><th>Runtime Status</th></tr></thead><tbody>` +
+          agents.map(a => `<tr>
+            <td><strong>${esc(a.name)}</strong></td>
+            <td>${esc(a.description)}</td>
+            <td class="mono">${esc(a.file)}</td>
+            <td>${a.active_bridge ? '<span class="pill ok">Wired in Runtime</span>' : '<span class="pill muted">Spec Only</span>'}</td>
+          </tr>`).join('') + `</tbody></table>`;
+        const skillsHtml = `<div style="padding:10px 14px;background:var(--panel-alt);border-top:1px solid var(--border);border-bottom:1px solid var(--border);font-weight:600;font-size:0.85rem;">.claude/skills (${skills.length}) &amp; Global Motion Skills (${globals.length})</div>` +
+          `<table><thead><tr><th>Skill</th><th>Scripts</th><th>Runtime Integration</th><th>Description</th></tr></thead><tbody>` +
+          skills.map(s => `<tr>
+            <td class="mono"><strong>${esc(s.name)}</strong></td>
+            <td class="mono">${esc((s.scripts || []).join(', ') || '-')}</td>
+            <td>${s.wired_in_runtime ? '<span class="pill ok">Active</span>' : '<span class="pill info">Guidance Spec</span>'}</td>
+            <td style="font-size:0.8rem;color:var(--muted)">${esc((s.description || '').slice(0, 140))}</td>
+          </tr>`).join('') + `</tbody></table>` +
+          `<div style="padding:12px 14px;font-size:0.8rem;color:var(--muted);">Global Installed Skills (~/.agents/skills): ${globals.map(g => `<span class="pill info" style="margin:2px;">${esc(g)}</span>`).join('')}</div>`;
+        box.innerHTML = toolsBar + agentsHtml + skillsHtml;
+        return;
+      }
+
+      if (activeTab === 'approvals') {
+        const rows = state.approvals;
+        if (!rows.length) { box.innerHTML = `<div class="empty">No approval items queued yet.</div>`; return; }
+        box.innerHTML = `<table><thead><tr><th>Source</th><th>Account</th><th>Details</th><th>Status</th><th>Action</th></tr></thead><tbody>` +
+          rows.map(r => {
+            if (r._source === 'pending_approvals.jsonl') {
+              const actions = r.status === 'pending_approval'
+                ? `<button class="success" onclick="decide('pending_approvals.jsonl', ${r._index}, '', 'approve')">Approve</button>
+                   <button class="danger" onclick="decide('pending_approvals.jsonl', ${r._index}, '', 'reject')">Reject</button>`
+                : '-';
+              return `<tr>
+                <td class="mono">Reel Queue</td>
+                <td>@${esc(r.account)}</td>
+                <td><div>${esc(r.caption || r.topic)}</div><div class="mono" style="color:var(--muted)">${esc(r.video_path)}</div></td>
+                <td>${statusPill(r.status)}</td>
+                <td>${actions}</td>
+              </tr>`;
+            }
+            if (r._source === 'comments.db') {
+              const actions = r.status === 'pending'
+                ? `<button class="success" onclick="decide('comments.db', 0, '${esc(r.request_id)}', 'approve')">Approve</button>
+                   <button class="danger" onclick="decide('comments.db', 0, '${esc(r.request_id)}', 'reject')">Reject</button>`
+                : '-';
+              return `<tr>
+                <td class="mono">Comment Reply</td>
+                <td>@${esc(r.account_id)}</td>
+                <td><div><b>@${esc(r.author_username)}:</b> ${esc(r.comment_text)}</div><div style="color:var(--cyan)">Draft: ${esc(r.reply_draft)}</div></td>
+                <td>${statusPill(r.status)}</td>
+                <td>${actions}</td>
+              </tr>`;
+            }
+            return `<tr>
+              <td class="mono">Workflow Gate</td>
+              <td>@${esc(r.target_account)}</td>
+              <td class="mono">${esc(r.workflow_id)} (${esc(r.gate_type)})</td>
+              <td>${statusPill(r.decision || 'pending')}</td>
+              <td>-</td>
+            </tr>`;
+          }).join('') + `</tbody></table>`;
+        return;
+      }
+
+      if (activeTab === 'publishing') {
+        const rows = filterRows(state.publishing_jobs, 'target_account');
+        if (!rows.length) { box.innerHTML = `<div class="empty">No publishing jobs recorded yet.</div>`; return; }
+        box.innerHTML = `<table><thead><tr><th>Account</th><th>Status</th><th>Caption / Media</th><th>IG Media ID</th><th>Created</th><th>Error</th></tr></thead><tbody>` +
+          rows.map(j => `<tr>
+            <td>@${esc(j.target_account)}</td>
+            <td>${statusPill(j.status)}</td>
+            <td><div>${esc((j.caption || '').slice(0, 70))}</div><div class="mono" style="color:var(--muted)">${esc(j.processed_path)}</div></td>
+            <td class="mono">${j.media_permalink ? `<a href="${esc(j.media_permalink)}" target="_blank">${esc(j.instagram_media_id || 'View')}</a>` : esc(j.instagram_media_id || '-')}</td>
+            <td class="mono">${esc(j.created_at)}</td>
+            <td style="color:var(--red)">${esc(j.error_message || '')}</td>
+          </tr>`).join('') + `</tbody></table>`;
+        return;
+      }
+
+      if (activeTab === 'scheduler') {
+        const rows = filterRows(state.scheduler_jobs, 'target_account');
+        if (!rows.length) { box.innerHTML = `<div class="empty">No scheduled posts recorded yet.</div>`; return; }
+        box.innerHTML = `<table><thead><tr><th>Account</th><th>Scheduled Time</th><th>Status</th><th>Caption</th><th>Attempts</th><th>Error</th></tr></thead><tbody>` +
+          rows.map(j => `<tr>
+            <td>@${esc(j.target_account)}</td>
+            <td class="mono">${esc(j.scheduled_time)}</td>
+            <td>${statusPill(j.status)}</td>
+            <td>${esc((j.caption || '').slice(0, 70))}</td>
+            <td>${esc(j.attempt)}</td>
+            <td style="color:var(--red)">${esc(j.error_message || '')}</td>
+          </tr>`).join('') + `</tbody></table>`;
+        return;
+      }
+
+      if (activeTab === 'comments') {
+        const rows = filterRows(state.comments, 'account_id');
+        if (!rows.length) { box.innerHTML = `<div class="empty">No comments ingested yet.</div>`; return; }
+        box.innerHTML = `<table><thead><tr><th>Account</th><th>Author</th><th>Comment</th><th>Bucket</th><th>Reply Draft</th><th>Reply Status</th></tr></thead><tbody>` +
+          rows.map(c => `<tr>
+            <td>@${esc(c.account_id)}</td>
+            <td>@${esc(c.author_username)}</td>
+            <td>${esc(c.text)}</td>
+            <td><span class="pill info">${esc(c.bucket || c.status)}</span></td>
+            <td>${esc(c.reply_draft || '-')}</td>
+            <td>${statusPill(c.reply_status || c.status)}</td>
+          </tr>`).join('') + `</tbody></table>`;
+        return;
+      }
+
+      if (activeTab === 'media') {
+        const allMedia = [];
+        state.accounts.forEach(a => {
+          (a.output_files || []).forEach(f => allMedia.push({ account: a.handle, kind: 'Edited Reel', ...f }));
+          (a.input_files || []).forEach(f => allMedia.push({ account: a.handle, kind: 'Input Clip', ...f }));
+        });
+        (state.media.general_outputs || []).forEach(f => allMedia.push({ account: 'shared', kind: 'Output Reel', ...f }));
+        const filtered = filterRows(allMedia, 'account');
+        if (!filtered.length) { box.innerHTML = `<div class="empty">No video files found in media folders.</div>`; return; }
+        box.innerHTML = `<table><thead><tr><th>Type</th><th>Account</th><th>Path</th><th>Size</th><th>Modified</th><th>Preview</th></tr></thead><tbody>` +
+          filtered.map(m => `<tr>
+            <td><span class="pill muted">${esc(m.kind)}</span></td>
+            <td>@${esc(m.account)}</td>
+            <td class="mono">${esc(m.rel_path)}</td>
+            <td>${esc(m.size_mb)} MB</td>
+            <td class="mono">${esc(m.modified_at)}</td>
+            <td><button onclick="openVideo('${esc(m.rel_path)}')">Play</button></td>
+          </tr>`).join('') + `</tbody></table>`;
+        return;
+      }
+
+      if (activeTab === 'logs') {
+        const logs = state.logs || [];
+        if (!logs.length) { box.innerHTML = `<div class="empty">No log files found yet.</div>`; return; }
+        box.innerHTML = logs.map(l => `
+          <div style="padding:10px 14px;background:var(--panel-alt);border-bottom:1px solid var(--border);" class="mono">${esc(l.file)}</div>
+          <pre class="logbox">${esc((l.lines || []).join('\n'))}</pre>
+        `).join('');
+      }
+    }
+
+    async function runAccountAgent(account) {
+      const res = await fetch('/api/agent/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ account, dry_run: false }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Could not start agent run');
+      }
+      await loadOverview();
+    }
+
+    async function toggleStop(action) {
+      await fetch('/api/control/stop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      await loadOverview();
+    }
+
+    async function decide(source, index, requestId, decision) {
+      await fetch('/api/approvals/decide', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source, index, request_id: requestId, decision }),
+      });
+      await loadOverview();
+    }
+
+    function openVideo(relPath) {
+      document.getElementById('videoTitle').textContent = relPath;
+      const player = document.getElementById('videoPlayer');
+      player.src = `/video?path=${encodeURIComponent(relPath)}`;
+      document.getElementById('videoModal').classList.add('open');
+      player.play().catch(() => {});
+    }
+
+    function closeModal() {
+      const player = document.getElementById('videoPlayer');
+      player.pause();
+      player.removeAttribute('src');
+      document.getElementById('videoModal').classList.remove('open');
+    }
+
+    loadOverview();
+    setInterval(loadOverview, 10000);
+  </script>
+</body>
+</html>
