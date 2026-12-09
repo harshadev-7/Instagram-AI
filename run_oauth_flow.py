@@ -38,7 +38,10 @@ def run_oauth_flow(handle: str):
     Args:
         handle: Instagram handle to connect (with or without @).
     """
-    # Get credentials from environment
+    # Load project .env if present, then read credentials from environment
+    from backend.common.env import load_project_env
+
+    load_project_env()
     client_id = os.environ.get("META_CLIENT_ID")
     client_secret = os.environ.get("META_CLIENT_SECRET")
     redirect_uri = os.environ.get("META_REDIRECT_URI", "http://localhost:8081/oauth/callback")

@@ -17,7 +17,9 @@ Or programmatically:
         result = server.wait_for_callback(timeout=120)
 """
 
+import html
 import http.server
+import mimetypes
 import socketserver
 import threading
 import json
@@ -53,14 +55,92 @@ class CallbackHandler(http.server.BaseHTTPRequestHandler):
     # Configurable paths for production use
     db_path: str = "data/accounts.db"
     state_store = None  # If set, used instead of get_state_store()
+    media_publish_dir: Path = Path("media/uploads/publish")
 
     def log_message(self, format, *args):
         """Suppress default logging."""
         pass
 
-    def do_GET(self):
-        """Handle GET requests (OAuth callback)."""
+    def _serve_published_media(self, rel_path: str, head_only: bool = False) -> None:
+        """Serve staged Reel/media files safely under /media/<filename> for ngrok hosting."""
+        safe_name = Path(rel_path).name
+        if not safe_name or safe_name != rel_path or safe_name.startswith("."):
+            self.send_error(403, "Forbidden")
+            return
+
+        base_dir = self.media_publish_dir.resolve()
+        target = (base_dir / safe_name).resolve()
+        if target.parent != base_dir or not target.exists() or not target.is_file():
+            self.send_error(404, "Media not found")
+            return
+
+        if target.suffix.lower() not in {".mp4", ".mov", ".jpg", ".jpeg", ".png"}:
+            self.send_error(403, "Unsupported media type")
+            return
+
+        content_type, _ = mimetypes.guess_type(str(target))
+        content_type = content_type or "application/octet-stream"
+        file_size = target.stat().st_size
+
+        range_header = self.headers.get("Range")
+        start = 0
+        end = file_size - 1
+        status = 200
+
+        if range_header and range_header.startswith("bytes="):
+            try:
+                byte_range = range_header.split("=", 1)[1].split(",")[0].strip()
+                start_str, end_str = byte_range.split("-", 1)
+                start = int(start_str) if start_str else 0
+                end = int(end_str) if end_str else file_size - 1
+                if start < 0 or end >= file_size or start > end:
+                    self.send_error(416, "Requested Range Not Satisfiable")
+                    return
+                status = 206
+            except ValueError:
+                self.send_error(400, "Invalid Range header")
+                return
+
+        length = end - start + 1
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(length))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("ngrok-skip-browser-warning", "true")
+        if status == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{file_size}")
+        self.end_headers()
+
+        if head_only:
+            return
+
+        with open(target, "rb") as f:
+            f.seek(start)
+            remaining = length
+            while remaining > 0:
+                chunk = f.read(min(65536, remaining))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                remaining -= len(chunk)
+
+    def do_HEAD(self):
+        """Handle HEAD requests for staged Reel media URLs."""
         parsed_url = urlparse(self.path)
+        if parsed_url.path.startswith("/media/"):
+            rel_path = parsed_url.path[len("/media/"):]
+            self._serve_published_media(rel_path, head_only=True)
+            return
+        self.send_error(404, "Not Found")
+
+    def do_GET(self):
+        """Handle GET requests (OAuth callback and staged Reel media)."""
+        parsed_url = urlparse(self.path)
+
+        if parsed_url.path.startswith('/media/'):
+            rel_path = parsed_url.path[len('/media/'):]
+            self._serve_published_media(rel_path, head_only=False)
+            return
 
         if parsed_url.path != '/oauth/callback':
             self.send_error(404, "Not Found")
@@ -259,7 +339,7 @@ class CallbackHandler(http.server.BaseHTTPRequestHandler):
                     <div class="error">✗</div>
                     <h1>Login Failed</h1>
                     <p>There was an error connecting to Instagram:</p>
-                    <pre>{result.error_message}</pre>
+                    <pre>{html.escape(result.error_message or 'Unknown error')}</pre>
                     <p>You can close this window and try again.</p>
                 </div>
             </body>

@@ -1,7 +1,7 @@
 """Configuration management for Instagram Accounts module.
 
 Handles OAuth configuration loading from environment variables
-and manages the Instagram Login client credentials.
+and manages the Meta Instagram Unified Login client credentials.
 """
 
 import os
@@ -15,6 +15,7 @@ from .oauth_manager import OAuthConfig
 META_CLIENT_ID_ENV = "META_CLIENT_ID"
 META_CLIENT_SECRET_ENV = "META_CLIENT_SECRET"
 META_REDIRECT_URI_ENV = "META_REDIRECT_URI"
+META_CONFIG_ID_ENV = "META_CONFIG_ID"
 DEFAULT_REDIRECT_URI = "http://localhost:8081/oauth/callback"
 
 
@@ -27,6 +28,7 @@ def get_oauth_config() -> Optional[OAuthConfig]:
 
     Optional:
     - META_REDIRECT_URI: OAuth redirect URI (default: http://localhost:8081/oauth/callback)
+    - META_CONFIG_ID: Meta Configuration ID for Unified Login (default: 1733472154803177)
 
     Returns:
         OAuthConfig instance if all required variables are set, None otherwise.
@@ -38,12 +40,14 @@ def get_oauth_config() -> Optional[OAuthConfig]:
         return None
 
     redirect_uri = os.environ.get(META_REDIRECT_URI_ENV, DEFAULT_REDIRECT_URI)
+    config_id = os.environ.get(META_CONFIG_ID_ENV, "1733472154803177")
 
     try:
         return OAuthConfig(
             client_id=client_id,
             client_secret=client_secret,
             redirect_uri=redirect_uri,
+            config_id=config_id,
         )
     except Exception:
         return None
@@ -53,6 +57,7 @@ def create_oauth_config(
     client_id: str,
     client_secret: str,
     redirect_uri: str = DEFAULT_REDIRECT_URI,
+    config_id: str = "1733472154803177",
 ) -> OAuthConfig:
     """Create OAuth configuration with explicit parameters.
 
@@ -60,6 +65,7 @@ def create_oauth_config(
         client_id: Meta App ID.
         client_secret: Meta App Secret.
         redirect_uri: OAuth redirect URI.
+        config_id: Meta Configuration ID for Unified Login (default: 1733472154803177).
 
     Returns:
         OAuthConfig instance.
@@ -68,6 +74,7 @@ def create_oauth_config(
         client_id=client_id,
         client_secret=client_secret,
         redirect_uri=redirect_uri,
+        config_id=config_id,
     )
 
 
@@ -93,4 +100,4 @@ def validate_oauth_config() -> tuple[bool, str]:
     if len(client_secret) < 10:
         return False, "META_CLIENT_SECRET appears to be invalid (too short)"
 
-    return True, "OAuth configuration valid"
+    return True, "OAuth configuration valid - Meta Instagram Unified Login ready"

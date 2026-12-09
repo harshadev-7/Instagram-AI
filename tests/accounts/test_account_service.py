@@ -120,9 +120,10 @@ class TestAccountServiceConnection:
         """Test that initiating connection creates account if needed."""
         url = account_service.initiate_connection("newuser")
 
-        # Instagram Login endpoint for OAuth
-        assert "https://www.instagram.com/oauth/authorize" in url
+        # Meta Instagram Unified Login endpoint (Facebook-hosted)
+        assert "https://www.facebook.com/dialog/oauth" in url
         assert "client_id=test_client_id" in url
+        assert "config_id=1733472154803177" in url
         assert "state=" in url
         assert "response_type=code" in url
 
@@ -667,9 +668,10 @@ class TestPhase2_ConnectFiveAccounts:
             # Get the stored state from the pending_states
             # Mock the OAuth flow by simulating the complete process
             url = service.initiate_connection(handle=handle)
-            # Instagram Login endpoint for OAuth
-            assert "https://www.instagram.com/oauth/authorize" in url
+            # Meta Instagram Unified Login endpoint (Facebook-hosted)
+            assert "https://www.facebook.com/dialog/oauth" in url
             assert "client_id=test_client_id" in url
+            assert "config_id=1733472154803177" in url
             assert "state=" in url
             assert "response_type=code" in url
 

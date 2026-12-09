@@ -1,10 +1,14 @@
 """OAuth management for Instagram account connections.
 
 This module provides OAuth flow support for connecting Instagram accounts
-using Instagram Login with the Instagram Graph API for Business/Creator accounts.
+using Meta Instagram Unified Login with the Instagram Graph API for Business/Creator accounts.
 
 IMPORTANT: Requires Meta developer app with Instagram Login enabled.
-Uses Instagram Login OAuth endpoints for authentication.
+Uses Facebook-hosted authorization endpoints for Unified Login.
+
+Meta Instagram Unified Login Configuration:
+- Configuration ID: 1733472154803177
+- Redirect URI: https://trailing-florist-runway.ngrok-free.dev/oauth/callback
 """
 
 from datetime import datetime, timedelta
@@ -15,6 +19,18 @@ import hashlib
 import urllib.parse
 
 from .models import AccountStatus, OAuthTokenInfo
+from backend.common import (
+    OAUTH_AUTHORIZE_URL,
+    OAUTH_TOKEN_URL,
+    DEBUG_TOKEN_URL,
+    REFRESH_TOKEN_URL,
+    LONG_LIVED_TOKEN_URL,
+    INSTAGRAM_ME_URL,
+    INSTAGRAM_GRAPH_BASE_URL,
+    FACEBOOK_ASSIGNED_IG_URL,
+    FACEBOOK_ME_ACCOUNTS_URL,
+    META_CONFIG_ID,
+)
 
 
 class OAuthConfig(BaseModel):
@@ -26,10 +42,16 @@ class OAuthConfig(BaseModel):
 
     These are the MINIMUM required scopes for Phase 1 - connecting accounts.
     Additional scopes may be required for analytics and other features.
+
+    Meta Instagram Unified Login Configuration:
+    - config_id: 1733472154803177 (configured in Meta dashboard)
+    - Uses Facebook-hosted authorization endpoint
     """
     client_id: str  # Meta App ID
     client_secret: str  # Meta App Secret
     redirect_uri: HttpUrl
+    # Meta Configuration ID for Unified Login (from Meta dashboard)
+    config_id: str = META_CONFIG_ID
     # Scopes for Instagram Login (using Instagram Business API)
     # These scopes are REQUIRED for publishing reels/content
     scope: str = "instagram_business_basic,instagram_business_content_publish"
@@ -41,8 +63,8 @@ class OAuthManager:
     """Manages OAuth flows for Instagram account connections.
 
     This class handles:
-    - Authorization URL generation for Instagram Login OAuth
-    - Token exchange via api.instagram.com/oauth/access_token
+    - Authorization URL generation for Meta Instagram Unified Login OAuth
+    - Token exchange via graph.facebook.com/oauth/access_token
     - Token validation via graph.instagram.com/debug_token
     - Token refresh via graph.instagram.com/refresh_access_token
     - Long-lived token exchange via graph.instagram.com/access_token
@@ -50,17 +72,20 @@ class OAuthManager:
     Requires Meta developer credentials configured via environment
     or config file.
 
+    Meta Instagram Unified Login:
+    - Authorization URL: https://www.facebook.com/dialog/oauth
+    - Configuration ID: 1733472154803177
+    - Uses Facebook Graph API for token exchange
+
     See: https://developers.facebook.com/docs/instagram-login
     """
 
-    # Instagram Login OAuth endpoint for Instagram Graph API
-    # Use instagram.com/oauth/authorize for Instagram Login flow
-    OAUTH_BASE_URL = "https://www.instagram.com/oauth/authorize"
-    TOKEN_URL = "https://api.instagram.com/oauth/access_token"
-    DEBUG_TOKEN_URL = "https://graph.facebook.com/debug_token"
-    REFRESH_TOKEN_URL = "https://graph.instagram.com/refresh_access_token"
-    INSTAGRAM_ME_URL = "https://graph.instagram.com/me"
-    LONG_LIVED_TOKEN_URL = "https://graph.instagram.com/access_token"
+    OAUTH_BASE_URL = OAUTH_AUTHORIZE_URL
+    TOKEN_URL = OAUTH_TOKEN_URL
+    DEBUG_TOKEN_URL = DEBUG_TOKEN_URL
+    REFRESH_TOKEN_URL = REFRESH_TOKEN_URL
+    INSTAGRAM_ME_URL = INSTAGRAM_ME_URL
+    LONG_LIVED_TOKEN_URL = LONG_LIVED_TOKEN_URL
 
     def __init__(self, config: OAuthConfig):
         """Initialize OAuth manager.
@@ -73,6 +98,13 @@ class OAuthManager:
     def get_authorization_url(self, state: Optional[str] = None) -> str:
         """Generate authorization URL for Instagram account connection.
 
+        Uses Meta Instagram Unified Login with Facebook-hosted authorization endpoint.
+        The authorization URL follows the dashboard-generated template:
+
+        https://www.facebook.com/dialog/oauth?client_id={client_id}&config_id={config_id}
+        &display=popup&override_default_response_type=true&redirect_uri={redirect_uri}
+        &response_type=code&state={state}&prompt=login
+
         Args:
             state: Optional state parameter for CSRF protection.
                     If not provided, a random state is generated.
@@ -83,21 +115,32 @@ class OAuthManager:
         if state is None:
             state = secrets.token_urlsafe(32)
 
+        # Build the Unified Login authorization URL
+        # Using the exact template from Meta dashboard
         params = {
             'client_id': self.config.client_id,
+            'config_id': self.config.config_id,
+            'display': 'popup',
+            'override_default_response_type': 'true',
             'redirect_uri': str(self.config.redirect_uri),
-            'scope': self.config.scope,
-            'state': state,
             'response_type': 'code',
+            'state': state,
+            'prompt': 'login',
         }
+        # Unified Login binds permissions via config_id; passing instagram_business_*
+        # on facebook.com/dialog/oauth causes an Invalid Scopes error.
+        if self.config.scope and "instagram_business_" not in self.config.scope:
+            params['scope'] = self.config.scope
+        elif not self.config.config_id and self.config.scope:
+            params['scope'] = self.config.scope
 
         return f"{self.OAUTH_BASE_URL}?{urllib.parse.urlencode(params)}"
 
     def exchange_code(self, code: str, state: str) -> OAuthTokenInfo:
         """Exchange authorization code for short-lived access token.
 
-        Uses api.instagram.com/oauth/access_token endpoint as per
-        Instagram Login documentation.
+        Uses Facebook Graph API (/oauth/access_token) endpoint for token exchange.
+        This is the standard OAuth2.0 token exchange endpoint.
 
         Args:
             code: Authorization code from callback.
@@ -149,8 +192,10 @@ class OAuthManager:
     def exchange_long_lived_token(self, short_lived_token: str) -> OAuthTokenInfo:
         """Exchange short-lived token for long-lived token (60 days).
 
-        Long-lived tokens are obtained via graph.instagram.com/access_token
-        and last 60 days. Required for persistent account connections.
+        Supports both:
+        - Instagram Login tokens (IG*): graph.instagram.com/access_token?grant_type=ig_exchange_token
+        - Unified Login / Facebook tokens (EAA*): graph.facebook.com/v27.0/oauth/access_token
+          (if token is already a System User Access Token, returns it directly).
 
         Args:
             short_lived_token: Short-lived access token from initial exchange.
@@ -160,7 +205,41 @@ class OAuthManager:
         """
         import httpx
 
+        if short_lived_token.startswith("EAA"):
+            params = {
+                'grant_type': 'fb_exchange_token',
+                'client_id': self.config.client_id,
+                'client_secret': self.config.client_secret,
+                'fb_exchange_token': short_lived_token,
+            }
+            with httpx.Client(timeout=30.0) as client:
+                response = client.get(self.TOKEN_URL, params=params)
+
+            if response.status_code == 200:
+                token_data = response.json()
+                return OAuthTokenInfo(
+                    access_token=token_data.get('access_token', short_lived_token),
+                    token_type=token_data.get('token_type', 'bearer'),
+                    expires_in=token_data.get('expires_in', 5184000),
+                    refresh_token=None,
+                    scope=token_data.get('scope'),
+                )
+            # Unified Login Business Integration System User tokens are already
+            # long-lived/non-expiring and cannot be exchanged via fb_exchange_token.
+            validation = self.validate_token(short_lived_token)
+            if validation.get('valid'):
+                return OAuthTokenInfo(
+                    access_token=short_lived_token,
+                    token_type='bearer',
+                    expires_in=5184000,
+                    refresh_token=None,
+                    scope=','.join(validation.get('scopes', [])) or None,
+                )
+            raise ValueError(f"Long-lived token exchange failed: {response.text}")
+
         data = {
+            'grant_type': 'ig_exchange_token',
+            'client_secret': self.config.client_secret,
             'access_token': short_lived_token,
         }
 
@@ -184,7 +263,7 @@ class OAuthManager:
         """Validate an access token.
 
         Uses graph.instagram.com/debug_token endpoint.
-        The access_token parameter format: {token}|{app_secret}
+        Returns debug token info for the given access token.
 
         Args:
             access_token: Access token to validate.
@@ -194,15 +273,14 @@ class OAuthManager:
         """
         import httpx
 
-        # For debug_token, access_token must be in format: {token}|{app_secret}
-        debug_token = f"{access_token}|{self.config.client_secret}"
-
+        # Use Facebook Graph API for debug_token with app_id parameter
         params = {
-            'input_token': debug_token,
+            'input_token': access_token,
+            'access_token': f"{self.config.client_id}|{self.config.client_secret}",
         }
 
         with httpx.Client(timeout=30.0) as client:
-            response = client.get(self.DEBUG_TOKEN_URL, params=params)
+            response = client.get(DEBUG_TOKEN_URL, params=params)
 
         if response.status_code != 200:
             return {'valid': False, 'error': response.text}
@@ -234,12 +312,23 @@ class OAuthManager:
         """
         import httpx
 
-        data = {
-            'access_token': refresh_token,
-        }
+        if refresh_token.startswith("EAA"):
+            data = {
+                'grant_type': 'fb_exchange_token',
+                'client_id': self.config.client_id,
+                'client_secret': self.config.client_secret,
+                'fb_exchange_token': refresh_token,
+            }
+            url = self.TOKEN_URL
+        else:
+            data = {
+                'grant_type': 'ig_refresh_token',
+                'access_token': refresh_token,
+            }
+            url = self.REFRESH_TOKEN_URL
 
         with httpx.Client(timeout=30.0) as client:
-            response = client.get(self.REFRESH_TOKEN_URL, params=data)
+            response = client.get(url, params=data)
 
         if response.status_code != 200:
             raise ValueError(f"Token refresh failed: {response.text}")
@@ -257,43 +346,18 @@ class OAuthManager:
     def get_ig_account_id(self, access_token: str) -> Optional[str]:
         """Get Instagram account ID from access token.
 
-        Uses graph.instagram.com/me endpoint to identify the connected
-        Instagram Business/Creator account.
-
-        Args:
-            access_token: Valid access token.
-
-        Returns:
-            Instagram account ID or None if not found.
+        Supports Instagram Login (/me on graph.instagram.com) and Meta Unified Login
+        (/me/assigned_instagram_accounts or /me/accounts on graph.facebook.com).
         """
-        import httpx
-
-        params = {
-            'access_token': access_token,
-            'fields': 'id,username',
-        }
-
-        with httpx.Client(timeout=30.0) as client:
-            response = client.get(self.INSTAGRAM_ME_URL, params=params)
-
-        if response.status_code != 200:
-            return None
-
-        data = response.json()
-
-        return data.get('id')
+        info = self.get_ig_account_info(access_token, fields="id,username")
+        return info.get('id')
 
     def get_ig_account_info(self, access_token: str, fields: str = "id,username") -> Dict[str, Any]:
         """Get Instagram account information.
 
-        Uses graph.instagram.com/me endpoint with specified fields.
-
-        Args:
-            access_token: Valid access token.
-            fields: Comma-separated list of fields to retrieve.
-
-        Returns:
-            Dictionary with account info (id, username, etc.)
+        Tries graph.instagram.com/me first for IG tokens, and falls back to
+        graph.facebook.com/v27.0/me/assigned_instagram_accounts (and /me/accounts)
+        for Unified Login System User tokens.
         """
         import httpx
 
@@ -303,12 +367,35 @@ class OAuthManager:
         }
 
         with httpx.Client(timeout=30.0) as client:
-            response = client.get(self.INSTAGRAM_ME_URL, params=params)
+            if not access_token.startswith("EAA"):
+                response = client.get(self.INSTAGRAM_ME_URL, params=params)
+                if response.status_code == 200:
+                    data = response.json()
+                    if data.get('id'):
+                        return data
 
-        if response.status_code != 200:
-            return {}
+            # Unified Login: check assigned Instagram accounts
+            assigned_resp = client.get(FACEBOOK_ASSIGNED_IG_URL, params=params)
+            if assigned_resp.status_code == 200:
+                assigned_data = assigned_resp.json().get('data', [])
+                if assigned_data:
+                    return assigned_data[0]
 
-        return response.json()
+            # Fallback: Facebook Pages -> connected instagram_business_account
+            pages_resp = client.get(
+                FACEBOOK_ME_ACCOUNTS_URL,
+                params={
+                    'access_token': access_token,
+                    'fields': f'instagram_business_account{{{fields}}}',
+                },
+            )
+            if pages_resp.status_code == 200:
+                for page in pages_resp.json().get('data', []):
+                    ig_biz = page.get('instagram_business_account')
+                    if ig_biz and ig_biz.get('id'):
+                        return ig_biz
+
+        return {}
 
 
 class TokenExpiryChecker:

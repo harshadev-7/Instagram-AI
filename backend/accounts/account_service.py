@@ -124,6 +124,7 @@ class AccountService:
             client_secret=self.oauth_manager.config.client_secret,
             redirect_uri=redirect_uri or str(self.oauth_manager.config.redirect_uri),
             scope=self.oauth_manager.config.scope,
+            config_id=self.oauth_manager.config.config_id,
         )
 
         return OAuthManager(config).get_authorization_url(state=state)

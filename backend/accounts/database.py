@@ -34,6 +34,8 @@ class AccountsDatabase:
         """
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        # Scope encryption key file to the database's own directory so test DBs never overwrite data/.account_key
+        self.ENCRYPTION_KEY_FILE = str(self.db_path.parent / ".account_key")
         self._encryption_key = self._get_or_create_key()
         self._init_db()
 
@@ -472,13 +474,21 @@ class AccountsDatabase:
         if account.access_token:
             try:
                 result['access_token'] = self._decrypt_token(account.access_token)
-            except Exception:
-                result['access_token'] = account.access_token  # Return as-is if decryption fails
+            except Exception as exc:
+                if str(account.access_token).startswith('gAAAAA'):
+                    raise ValueError(
+                        "Stored access token could not be decrypted with the current key; reconnect account."
+                    ) from exc
+                result['access_token'] = account.access_token
 
         if account.refresh_token:
             try:
                 result['refresh_token'] = self._decrypt_token(account.refresh_token)
-            except Exception:
+            except Exception as exc:
+                if str(account.refresh_token).startswith('gAAAAA'):
+                    raise ValueError(
+                        "Stored refresh token could not be decrypted with the current key; reconnect account."
+                    ) from exc
                 result['refresh_token'] = account.refresh_token
 
         return result

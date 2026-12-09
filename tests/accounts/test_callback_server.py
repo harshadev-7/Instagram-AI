@@ -294,17 +294,20 @@ class TestCallbackHandlerProcessCallback:
         isolated_state_store.save_state(state, "test_user")
 
         with patch.object(config_module, 'get_oauth_config', return_value=oauth_config):
-            with patch.object(
-                service.oauth_manager,
-                'exchange_code',
-                side_effect=ValueError("Token exchange failed: invalid code"),
-            ):
-                handler = _make_handler(oauth_config, temp_db_path, isolated_state_store)
-                # Pass state_store explicitly since we're calling _process_callback directly
-                result = handler._process_callback({
-                    'code': ['bad_code'],
-                    'state': [state],
-                }, state_store=isolated_state_store, db_path=temp_db_path)
+            with patch('backend.accounts.oauth_state_store.get_state_store', return_value=isolated_state_store):
+                with patch('backend.accounts.account_service.get_state_store', return_value=isolated_state_store):
+                    from backend.accounts.oauth_manager import OAuthManager
+                    with patch.object(
+                        OAuthManager,
+                        'exchange_code',
+                        side_effect=ValueError("Token exchange failed: invalid code"),
+                    ):
+                        handler = _make_handler(oauth_config, temp_db_path, isolated_state_store)
+                        # Pass state_store explicitly since we're calling _process_callback directly
+                        result = handler._process_callback({
+                            'code': ['bad_code'],
+                            'state': [state],
+                        }, state_store=isolated_state_store, db_path=temp_db_path)
 
         assert result.success is False
         assert 'Token exchange failed' in result.error_message

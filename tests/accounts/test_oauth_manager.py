@@ -18,7 +18,7 @@ class TestOAuthConfig:
     """Tests for OAuthConfig model."""
 
     def test_create_basic_config(self):
-        """Test creating a basic OAuth configuration."""
+        """Test creating a basic OAuth configuration with Unified Login defaults."""
         config = OAuthConfig(
             client_id="test_client_id",
             client_secret="test_client_secret",
@@ -29,6 +29,8 @@ class TestOAuthConfig:
         assert str(config.redirect_uri) == "https://example.com/callback"
         # Updated for Instagram Login - uses business API scopes
         assert "instagram_business_basic" in config.scope
+        # Default config_id for Unified Login
+        assert config.config_id == "1733472154803177"
 
     def test_config_with_custom_scope(self):
         """Test configuration with custom scope."""
@@ -54,6 +56,25 @@ class TestOAuthConfig:
             "instagram_business_content_publish",
         }
         assert required_scopes.issubset(scopes), f"Missing scopes: {required_scopes - scopes}"
+
+    def test_config_with_custom_config_id(self):
+        """Test configuration with custom config_id."""
+        config = OAuthConfig(
+            client_id="test_client_id",
+            client_secret="test_client_secret",
+            redirect_uri="https://example.com/callback",
+            config_id="custom_config_id_123",
+        )
+        assert config.config_id == "custom_config_id_123"
+
+    def test_unified_login_config_id_default(self):
+        """Test that config_id defaults to Meta Unified Login configuration ID."""
+        config = OAuthConfig(
+            client_id="test_client_id",
+            client_secret="test_client_secret",
+            redirect_uri="https://example.com/callback",
+        )
+        assert config.config_id == "1733472154803177"
 
 
 class TestOAuthManager:
@@ -82,18 +103,22 @@ class TestOAuthManager:
         state = "test_state_123"
         url = oauth_manager.get_authorization_url(state)
 
-        # Instagram Login endpoint for OAuth
-        assert "https://www.instagram.com/oauth/authorize" in url
+        # Meta Instagram Unified Login endpoint uses Facebook dialog
+        assert "https://www.facebook.com/dialog/oauth" in url
         assert "client_id=test_client_id" in url
+        assert "config_id=1733472154803177" in url
         assert "redirect_uri=https%3A%2F%2Fexample.com%2Fcallback" in url
         assert f"state={state}" in url
         assert "response_type=code" in url
+        assert "prompt=login" in url
 
     def test_get_authorization_url_without_state(self, oauth_manager):
         """Test authorization URL generation generates state if not provided."""
         url = oauth_manager.get_authorization_url()
 
         assert "state=" in url
+        # Verify it's the Meta Unified Login endpoint
+        assert "https://www.facebook.com/dialog/oauth" in url
         # Extract state parameter from URL
         import urllib.parse
         parsed = urllib.parse.urlparse(url)
@@ -101,18 +126,45 @@ class TestOAuthManager:
         assert len(params.get('state', [''])[0]) > 0
 
     def test_get_authorization_url_scopes(self, oauth_manager):
-        """Test authorization URL includes scopes."""
+        """Test authorization URL handles scopes/config_id properly for Unified Login."""
         url = oauth_manager.get_authorization_url("test_state")
         import urllib.parse
         parsed = urllib.parse.urlparse(url)
         params = urllib.parse.parse_qs(parsed.query)
 
-        scopes = params.get('scope', [''])[0]
-        assert "instagram_basic" in scopes or len(scopes) > 0
+        # With Unified Login config_id set, instagram_business_* is omitted so Meta
+        # doesn't reject it on facebook.com/dialog/oauth; config_id supplies scopes.
+        assert params.get("config_id", [""])[0] == "1733472154803177"
+        assert "instagram_business_basic" not in params.get("scope", [""])[0]
+
+        # Custom Facebook Business scopes are passed through when configured
+        custom_config = OAuthConfig(
+            client_id="test_client_id",
+            client_secret="test_client_secret",
+            redirect_uri="https://example.com/callback",
+            scope="instagram_basic,instagram_content_publish",
+        )
+        custom_url = OAuthManager(custom_config).get_authorization_url("test_state")
+        custom_params = urllib.parse.parse_qs(urllib.parse.urlparse(custom_url).query)
+        assert "instagram_basic" in custom_params.get("scope", [""])[0]
+
+    def test_get_authorization_url_unified_login_params(self, oauth_manager):
+        """Test authorization URL includes all Unified Login required parameters."""
+        url = oauth_manager.get_authorization_url("test_state")
+        import urllib.parse
+        parsed = urllib.parse.urlparse(url)
+        params = urllib.parse.parse_qs(parsed.query)
+
+        # Unified Login specific parameters
+        assert "config_id" in params
+        assert params.get("config_id", [""])[0] == "1733472154803177"
+        assert params.get("display", [""])[0] == "popup"
+        assert params.get("override_default_response_type", [""])[0] == "true"
+        assert params.get("prompt", [""])[0] == "login"
 
     @patch('httpx.Client')
     def test_exchange_code_success(self, mock_client_class, oauth_manager):
-        """Test successful code exchange."""
+        """Test successful code exchange using Facebook Graph API."""
         mock_response = Mock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
@@ -133,6 +185,9 @@ class TestOAuthManager:
         assert token_info.token_type == "bearer"
         assert token_info.expires_in == 5184000
         assert token_info.refresh_token == "test_refresh_token"
+        # Verify the correct Facebook Graph API endpoint was used
+        call_args = mock_client.post.call_args
+        assert "graph.facebook.com" in str(call_args[0][0])
 
     def test_exchange_code_failure(self, oauth_manager):
         """Test code exchange failure."""
@@ -150,7 +205,7 @@ class TestOAuthManager:
 
     @patch('httpx.Client.request')
     def test_validate_token_success(self, mock_request, oauth_manager):
-        """Test token validation success."""
+        """Test token validation success using Facebook Graph API format."""
         mock_response = Mock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
@@ -206,6 +261,9 @@ class TestOAuthManager:
             result = oauth_manager.get_ig_account_id("test_token")
 
             assert result == "ig_user_123"
+            # Verify the correct graph.instagram.com endpoint was used
+            call_args = mock_get.call_args
+            assert "graph.instagram.com" in str(call_args[0][0])
 
     def test_get_ig_account_id_no_account(self, oauth_manager):
         """Test when no Instagram account is found."""
